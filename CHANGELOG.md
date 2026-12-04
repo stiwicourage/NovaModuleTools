@@ -9,11 +9,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Exporting the NovaModuleTools `project.json` schema during `Invoke-NovaBuild` is now opt-in through the new `ExportProjectJsonSchema` setting in `project.json` (default `false`).
+    - The setting is documented in `src/resources/Schema-Project.json` and `docs/schema/v3/project.json`; NovaModuleTools enables it for its own build.
+
 ### Deprecated
 
 ### Removed
 
 ### Fixed
+
+- `Invoke-NovaBuild` no longer writes NovaModuleTools' schema into `docs/schema/v{major}/project.json` of consumer projects, which could publish it on unrelated GitHub Pages sites.
 
 ### Security
 

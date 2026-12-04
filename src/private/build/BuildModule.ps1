@@ -9,7 +9,9 @@ function Build-Module {
     Write-Verbose "Running NovaModuleTools Version: $novaBuildVersion"
     Write-Verbose 'Buidling module psm1 file'
     Test-ProjectSchema | Out-Null
-    Export-NovaProjectJsonSchema
+    if ($data.PSObject.Properties['ExportProjectJsonSchema'] -and $data.ExportProjectJsonSchema) {
+        Export-NovaProjectJsonSchema
+    }
 
     $sb = [System.Text.StringBuilder]::new()
     Add-ProjectPreambleToModuleBuilder -Builder $sb -ProjectInfo $data

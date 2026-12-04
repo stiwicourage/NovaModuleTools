@@ -266,6 +266,16 @@
                             </td>
                         </tr>
                         <tr>
+                            <td><code>ExportProjectJsonSchema</code></td>
+                            <td>Opts in to exporting the NovaModuleTools <code>project.json</code> schema during build.</td>
+                            <td><code>false</code></td>
+                            <td>When <code>true</code>, <code>Invoke-NovaBuild</code> writes the schema to
+                                <code>docs/schema/v{major}/project.json</code>, where <code>{major}</code> is the
+                                project's major version. Leave it unset unless your project publishes that schema
+                                itself.
+                            </td>
+                        </tr>
+                        <tr>
                             <td><code>BuildRecursiveFolders</code></td>
                             <td>Controls recursive discovery for classes, private helpers, and tests.</td>
                             <td><code>true</code></td>

@@ -8,11 +8,15 @@ This file summarizes the release notes for NovaModuleTools. **UNRELEASED** chang
 
 ### Changed
 
+- Schema export during `Invoke-NovaBuild` is now opt-in via `"ExportProjectJsonSchema": true` in `project.json`.
+
 ### Deprecated
 
 ### Removed
 
 ### Fixed
+
+- Builds no longer write NovaModuleTools' schema to `docs/schema/v*/project.json` in your project. You can delete any stray copies and remove a `.gitignore` entry for `/docs/schema/` that you added as a workaround.
 
 ### Security
 
