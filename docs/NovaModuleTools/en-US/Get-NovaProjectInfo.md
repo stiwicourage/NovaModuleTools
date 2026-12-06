@@ -49,7 +49,7 @@ Get-NovaProjectInfo [-InstalledNovaVersion] [<CommonParameters>]
 
 - the raw project metadata
 - normalized project paths such as `src/`, `tests/`, `docs/`, and `dist/`
-- defaulted build settings such as `BuildRecursiveFolders`, `SetSourcePath`, and `CopyResourcesToModuleRoot`
+- defaulted build settings such as `BuildRecursiveFolders`, `SetSourcePath`, `CopyResourcesToModuleRoot`, and `ExportProjectJsonSchema`
 - the resolved module output file paths for the generated `.psm1` and `.psd1`
 
 Use this command from scripts, tests, or troubleshooting when you want one object that describes the current project.

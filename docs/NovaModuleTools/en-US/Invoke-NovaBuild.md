@@ -31,6 +31,8 @@ This command supports `-WhatIf` and `-Confirm` through PowerShell `SupportsShoul
 
 During a real build, Nova shows progress for the main build phases and ends with the output module directory plus the next suggested validation step.
 
+Nova does not write anything under `docs/` during a build unless `project.json` sets `ExportProjectJsonSchema` to `true`; that opt-in exports the NovaModuleTools `project.json` schema to `docs/schema/v{major}/project.json`.
+
 Use `-ContinuousIntegration` when the same PowerShell session needs to keep using the freshly built `dist/` module after the build completes. In CI/self-hosting flows, that re-activates the built module before the command returns.
 
 Use `-OverrideWarning` only when you intentionally want to continue a build even though a file under `src/public`

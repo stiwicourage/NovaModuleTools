@@ -29,14 +29,17 @@ Describe 'Get-NovaProjectInfoResult' {
         $info.FailOnDuplicateFunctionNames | Should -BeTrue
         $info.SetSourcePath | Should -BeTrue
         $info.CopyResourcesToModuleRoot | Should -BeFalse
+        $info.ExportProjectJsonSchema | Should -BeFalse
     }
 
     It 'honors boolean overrides from JSON' {
         $script:jsonData['CopyResourcesToModuleRoot'] = $true
         $script:jsonData['SetSourcePath'] = $false
+        $script:jsonData['ExportProjectJsonSchema'] = $true
         $info = Get-NovaProjectInfoResult -WorkflowContext $script:context
         $info.CopyResourcesToModuleRoot | Should -BeTrue
         $info.SetSourcePath | Should -BeFalse
+        $info.ExportProjectJsonSchema | Should -BeTrue
     }
 
     It 'computes the derived paths off the project root' {

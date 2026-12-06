@@ -23,6 +23,11 @@
       "type": "boolean",
       "description": "When true, resources are copied into the module root instead of a resources/ subfolder."
     },
+    "ExportProjectJsonSchema": {
+      "type": "boolean",
+      "default": false,
+      "description": "When true, Invoke-NovaBuild exports the NovaModuleTools project.json schema to docs/schema/v{major}/project.json. Intended for NovaModuleTools' own website; leave unset in other projects."
+    },
     "BuildRecursiveFolders": {
       "type": "boolean",
       "description": "Default enabled recursive discovery for src/classes, src/private and tests. src/public stays top-level only unless explicitly set to false for top-level-only discovery."

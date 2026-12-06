@@ -306,6 +306,8 @@ PS&gt; Get-NovaProjectInfo -InstalledNovaVersion</code></pre>
                             or publish.</p>
                         <ul class="plain-list">
                             <li><strong>Use when:</strong> you want the real output Nova will package or publish</li>
+                            <li><strong>Note:</strong> a build writes nothing under <code>docs/</code> unless
+                                <code>ExportProjectJsonSchema</code> is <code>true</code> in <code>project.json</code></li>
                             <li data-command-visibility="command-line" hidden><strong>Common options:</strong>
                                 <code>--what-if</code>, <code>--confirm</code>, and
                                 <code>--continuous-integration</code></li>
