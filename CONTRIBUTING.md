@@ -129,3 +129,22 @@ For changelog entries, follow the existing project format:
 - reader-friendly wording under sections such as `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed` and `Security`
 
 In short: build it, analyze it, test it, document it, and leave it in better shape than you found it.
+
+## Agentic Copilot starter package
+
+The starter package under `src/resources/agentic-copilot/` is generated from Nova's repository-local agentic guidance. It carries:
+
+- Nova build, test, and package expectations
+- `project.json` `Manifest.PowerShellHostVersion` compatibility guidance
+- generated `dist` module file guidance
+- command-help ownership and explicit valid-PlatyPS help guidance for `docs/<ProjectName>/en-US/*.md`, using the `New-MarkdownCommandHelp` / `Update-MarkdownCommandHelp` / `Test-MarkdownCommandHelp` workflow and requiring a matching help file for every new public entry point in the same change
+- source-mirrored test guidance, with separate `Invoke-NovaTest` unit-test and `Test-NovaBuild` build-validation guidance that forbids direct `Invoke-Pester`, so agent validation matches Nova's build/import/StrictMode flow
+- PSScriptAnalyzer workflow guidance for `./scripts/build/Invoke-ScriptAnalyzerCI.ps1`, `./run.ps1`, and focused `Invoke-ScriptAnalyzer` usage, including the rule that findings reported by `run.ps1` must be fixed before handoff
+- explicit public/private PowerShell file ownership rules
+- best-effort source/helper-script maintainability guidance plus separate test-design guidance
+- a generated `scripts/build/Test-TextFileFormatting.ps1` helper and matching `tests/TextFileFormatting.Tests.ps1` guardrail when Pester is enabled, so extra blank lines at EOF fail the project test flow
+- a strict file-ending rule for changed or generated text files
+
+When the init flow adds the starter package, it also asks for a short project name so scaffolded guidance can replace placeholders such as `Invoke-<ShortName>*`.
+
+Run `./scripts/build/Sync-AgenticCopilotScaffold.ps1` after changing `.github/agents/`, `.github/instructions/`, `.github/skills/`, `.github/prompts/`, or `.github/copilot-instructions.md` so future scaffolds and `dist` stay in sync.
