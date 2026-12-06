@@ -17,7 +17,7 @@ function Get-NovaProjectInfoResult {
         $projectData[$key] = $jsonData[$key]
     }
 
-    $booleanDefaults = [ordered]@{BuildRecursiveFolders = $true; FailOnDuplicateFunctionNames = $true; SetSourcePath = $true; CopyResourcesToModuleRoot = $false}
+    $booleanDefaults = [ordered]@{BuildRecursiveFolders = $true; FailOnDuplicateFunctionNames = $true; SetSourcePath = $true; CopyResourcesToModuleRoot = $false; ExportProjectJsonSchema = $false}
     foreach ($defaultEntry in $booleanDefaults.GetEnumerator()) {
         $projectData[$defaultEntry.Key] = if ( $projectData.Contains($defaultEntry.Key)) {
             [bool]$projectData[$defaultEntry.Key]

@@ -7,13 +7,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- `README.md` now documents how to withdraw (yank) a faulty release: unlist it on PowerShell Gallery, mark the GitHub release, mark `CHANGELOG.md` and `RELEASE_NOTE.md` as `[YANKED]`, and ship the fix as a new version.
+- `README.md` now includes a short user quick start with `Install-Module` and `Initialize-NovaModule -Example`.
+
 ### Changed
+
+- The README repository structure tree now lists the current top-level files and folders, and the Agentic Copilot starter package details moved to `CONTRIBUTING.md`.
+- The `Update-NovaModuleTools` help and the versioning and updates page now explain that `PSModuleUpdate` is not a required module because CI environments install the latest version directly and never self-update.
+- Exporting the NovaModuleTools `project.json` schema during `Invoke-NovaBuild` is now opt-in through the new `ExportProjectJsonSchema` setting in `project.json` (default `false`).
+    - The setting is documented in `src/resources/Schema-Project.json` and `docs/schema/v3/project.json`; NovaModuleTools enables it for its own build.
 
 ### Deprecated
 
 ### Removed
 
 ### Fixed
+
+- `Invoke-NovaBuild` no longer writes NovaModuleTools' schema into `docs/schema/v{major}/project.json` of consumer projects, which could publish it on unrelated GitHub Pages sites.
 
 ### Security
 
