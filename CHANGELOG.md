@@ -7,6 +7,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+### Changed
+
+### Deprecated
+
+### Removed
+
+### Fixed
+
+### Security
+
+## [3.5.1] - 2026-12-06
+
+### Added
+
 - `README.md` now documents how to withdraw (yank) a faulty release: unlist it on PowerShell Gallery, mark the GitHub release, mark `CHANGELOG.md` and `RELEASE_NOTE.md` as `[YANKED]`, and ship the fix as a new version.
 - `README.md` now includes a short user quick start with `Install-Module` and `Initialize-NovaModule -Example`.
 
@@ -17,15 +31,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Exporting the NovaModuleTools `project.json` schema during `Invoke-NovaBuild` is now opt-in through the new `ExportProjectJsonSchema` setting in `project.json` (default `false`).
     - The setting is documented in `src/resources/Schema-Project.json` and `docs/schema/v3/project.json`; NovaModuleTools enables it for its own build.
 
-### Deprecated
-
-### Removed
-
 ### Fixed
 
 - `Invoke-NovaBuild` no longer writes NovaModuleTools' schema into `docs/schema/v{major}/project.json` of consumer projects, which could publish it on unrelated GitHub Pages sites.
-
-### Security
 
 ## [3.5.0] - 2026-11-22
 
@@ -586,7 +594,8 @@ This release was yanked because it removed the implicit `Pester` dependency, bef
 - First release to `psgallery`
 - All basic functionality of Module is ready
 
-[Unreleased]: https://github.com/stiwicourage/NovaModuleTools/compare/3.5.0...HEAD
+[Unreleased]: https://github.com/stiwicourage/NovaModuleTools/compare/3.5.1...HEAD
+[3.5.1]: https://github.com/stiwicourage/NovaModuleTools/compare/3.5.0...3.5.1
 [3.5.0]: https://github.com/stiwicourage/NovaModuleTools/compare/3.4.2...3.5.0
 [3.4.2]: https://github.com/stiwicourage/NovaModuleTools/compare/3.4.1...3.4.2
 [3.4.1]: https://github.com/stiwicourage/NovaModuleTools/compare/3.4.0...3.4.1

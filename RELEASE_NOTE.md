@@ -8,17 +8,23 @@ This file summarizes the release notes for NovaModuleTools. **UNRELEASED** chang
 
 ### Changed
 
-- Schema export during `Invoke-NovaBuild` is now opt-in via `"ExportProjectJsonSchema": true` in `project.json`.
-
 ### Deprecated
 
 ### Removed
 
 ### Fixed
 
-- Builds no longer write NovaModuleTools' schema to `docs/schema/v*/project.json` in your project. You can delete any stray copies and remove a `.gitignore` entry for `/docs/schema/` that you added as a workaround.
-
 ### Security
+
+## [3.5.1] - 2026-12-06
+
+### Changed
+
+- Schema export during `Invoke-NovaBuild` is now opt-in via `"ExportProjectJsonSchema": true` in `project.json`.
+
+### Fixed
+
+- Builds no longer write NovaModuleTools' schema to `docs/schema/v*/project.json` in your project. You can delete any stray copies and remove a `.gitignore` entry for `/docs/schema/` that you added as a workaround.
 
 ## [3.5.0] - 2026-11-22
 
@@ -321,7 +327,8 @@ This release was yanked because it removed the implicit `Pester` dependency befo
 ### Added
 - First PowerShell Gallery release of NovaModuleTools with the initial module workflow support.
 
-[Unreleased]: https://github.com/stiwicourage/NovaModuleTools/compare/3.5.0...HEAD
+[Unreleased]: https://github.com/stiwicourage/NovaModuleTools/compare/3.5.1...HEAD
+[3.5.1]: https://github.com/stiwicourage/NovaModuleTools/compare/3.5.0...3.5.1
 [3.5.0]: https://github.com/stiwicourage/NovaModuleTools/compare/3.4.2...3.5.0
 [3.4.2]: https://github.com/stiwicourage/NovaModuleTools/compare/3.4.1...3.4.2
 [3.4.1]: https://github.com/stiwicourage/NovaModuleTools/compare/3.4.0...3.4.1
