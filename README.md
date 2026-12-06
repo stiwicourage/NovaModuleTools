@@ -648,6 +648,15 @@ Responsibilities currently covered by the release pipeline include:
 
 The workflow now uses `KeepAChangelog` for changelog release moves, creates annotated git tags named directly from the release version, and bootstraps the local PSResourceGet repository store before calling `Publish-NovaModule`. The shared CI installer installs the `project.json` `Manifest.RequiredModules`, including the supported `Pester 5.x` range, before it installs prerelease gallery modules so test workflows do not rely on transitive manifest dependency resolution.
 
+### Withdrawing a faulty release
+
+A published version cannot be rolled back or replaced. PowerShell Gallery does not accept the same version twice, so a faulty release is withdrawn (yanked) and the fix ships under a new version.
+
+1. **Unlist the version on PowerShell Gallery.** Open the faulty version on the [NovaModuleTools package page](https://www.powershellgallery.com/packages/NovaModuleTools/), choose **Manage Package**, and clear **List in search results**. The version disappears from search and from `Find-Module`/`Install-Module` without `-RequiredVersion`. Users who request that exact version can still install it, which is why the next steps tell them not to.
+2. **Mark the GitHub release as yanked.** Run `gh release edit <version> --title "<version> [YANKED]"` and add a line to the release text that says why the version was withdrawn and which version to use instead. If the yanked version was marked as latest, run `gh release edit <previous-version> --latest`.
+3. **Mark the version as yanked in `CHANGELOG.md` and `RELEASE_NOTE.md`.** On `develop`, append ` [YANKED]` to the release heading in both files, so `## [<version>] - <release-date>` becomes `## [<version>] - <release-date> [YANKED]`. Keep the section content and its footer link.
+4. **Ship the fix as a new version.** Add the fix under `## [Unreleased]` in the same change set as the yank markers, then release it through the normal `develop` to `main` flow. A merge to `main` always publishes, so do not merge the yank markers to `main` on their own.
+
 ### Where NovaModuleTools cmdlets fit
 
 NovaModuleTools already provides the core release building blocks:

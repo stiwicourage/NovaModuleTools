@@ -282,7 +282,9 @@ PS&gt; Update-NovaModuleTools</code></pre>
                     message together with the installed NovaModuleTools version. If the newer version is already
                     installed but not loaded, Nova tells you to restart PowerShell.</p>
                 <p>When NovaModuleTools is installed for all users, run the update from an elevated PowerShell session.
-                    Build and init update notifications never load <code>PSModuleUpdate</code>.</p>
+                    Build and init update notifications never load <code>PSModuleUpdate</code>. It is not a required
+                    module of NovaModuleTools on purpose: CI environments usually install the latest version directly and
+                    never self-update, so they do not need to download it.</p>
                 <div class="table-scroll">
                     <table>
                         <thead>
