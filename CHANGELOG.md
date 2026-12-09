@@ -9,6 +9,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- The update notification shown by `nova build` and other commands now asks `PSModuleUpdate` (`Get-PSModuleUpdate`,
+  backed by `Find-PSResource`) for the available version instead of calling `Find-Module` itself, so NovaModuleTools
+  uses `PSModuleUpdate` for every update lookup. The lookup time limit is now 6 seconds instead of 3, because the
+  previous `Find-Module` lookup often exceeded 3 seconds and silently skipped the notification. When `PSModuleUpdate`
+  1.0.0 or later is not installed, the notification now suggests running `nova update` (which installs it) instead of
+  staying silent.
+
 ### Deprecated
 
 ### Removed

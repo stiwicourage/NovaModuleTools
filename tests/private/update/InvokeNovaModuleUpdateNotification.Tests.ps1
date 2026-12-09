@@ -79,3 +79,18 @@ Describe 'Invoke-NovaModuleUpdateNotification' {
         }
     }
 }
+
+Describe 'Invoke-NovaModuleUpdateNotification without PSModuleUpdate' {
+    It 'suggests nova update when the lookup reports that PSModuleUpdate is missing' {
+        Mock Read-NovaUpdateNotificationPreference { [pscustomobject]@{ PrereleaseNotificationsEnabled = $false } }
+        Mock Get-NovaInstalledModuleVersionInfo { [pscustomobject]@{ Version = '1.0.0'; SemanticVersion = [semver]'1.0.0' } }
+        Mock Invoke-NovaModuleUpdateLookup { [pscustomobject]@{ PmuUnavailable = $true } }
+        Mock Write-NovaUpdateLookupUnavailableWarning { }
+        Mock Write-NovaAvailableModuleUpdateWarning { throw 'no version warning expected' }
+
+        Invoke-NovaModuleUpdateNotification
+
+        Assert-MockCalled Write-NovaUpdateLookupUnavailableWarning -Times 1 -Exactly
+        Assert-MockCalled Write-NovaAvailableModuleUpdateWarning -Times 0 -Exactly
+    }
+}

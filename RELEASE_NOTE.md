@@ -8,6 +8,9 @@ This file summarizes the release notes for NovaModuleTools. **UNRELEASED** chang
 
 ### Changed
 
+- The update notification now uses `PSModuleUpdate` for its lookup and is no longer skipped when the lookup takes longer
+  than 3 seconds. It suggests `nova update` when `PSModuleUpdate` 1.0.0 or later is not installed.
+
 ### Deprecated
 
 ### Removed

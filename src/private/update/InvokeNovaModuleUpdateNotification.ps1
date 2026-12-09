@@ -1,13 +1,19 @@
 function Invoke-NovaModuleUpdateNotification {
     [CmdletBinding()]
     param(
-        [int]$TimeoutMilliseconds = 3000
+        [int]$TimeoutMilliseconds = 6000
     )
 
     $preference = Read-NovaUpdateNotificationPreference
     $installedModule = Get-NovaInstalledModuleVersionInfo
     $lookupResult = Invoke-NovaModuleUpdateLookup -AllowPrereleaseNotifications:$preference.PrereleaseNotificationsEnabled -TimeoutMilliseconds $TimeoutMilliseconds
     if ($null -eq $lookupResult) {
+        return
+    }
+
+    if ($lookupResult.PSObject.Properties.Name -contains 'PmuUnavailable' -and $lookupResult.PmuUnavailable)
+    {
+        Write-NovaUpdateLookupUnavailableWarning
         return
     }
 
