@@ -8,9 +8,6 @@ This file summarizes the release notes for NovaModuleTools. **UNRELEASED** chang
 
 ### Changed
 
-- The update notification now uses `PSModuleUpdate` for its lookup and is no longer skipped when the lookup takes longer
-  than 3 seconds. It suggests `nova update` when `PSModuleUpdate` 1.0.0 or later is not installed.
-
 ### Deprecated
 
 ### Removed
@@ -18,6 +15,13 @@ This file summarizes the release notes for NovaModuleTools. **UNRELEASED** chang
 ### Fixed
 
 ### Security
+
+## [3.6.0] - 2026-12-09
+
+### Changed
+
+- The update notification now uses `PSModuleUpdate` for its lookup and is no longer skipped when the lookup takes longer
+  than 3 seconds. It suggests `nova update` when `PSModuleUpdate` 1.0.0 or later is not installed.
 
 ## [3.5.2] - 2026-12-09
 
@@ -337,7 +341,8 @@ This release was yanked because it removed the implicit `Pester` dependency befo
 ### Added
 - First PowerShell Gallery release of NovaModuleTools with the initial module workflow support.
 
-[Unreleased]: https://github.com/stiwicourage/NovaModuleTools/compare/3.5.2...HEAD
+[Unreleased]: https://github.com/stiwicourage/NovaModuleTools/compare/3.6.0...HEAD
+[3.6.0]: https://github.com/stiwicourage/NovaModuleTools/compare/3.5.2...3.6.0
 [3.5.2]: https://github.com/stiwicourage/NovaModuleTools/compare/3.5.1...3.5.2
 [3.5.1]: https://github.com/stiwicourage/NovaModuleTools/compare/3.5.0...3.5.1
 [3.5.0]: https://github.com/stiwicourage/NovaModuleTools/compare/3.4.2...3.5.0

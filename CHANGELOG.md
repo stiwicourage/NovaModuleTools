@@ -9,13 +9,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-- The update notification shown by `nova build` and other commands now asks `PSModuleUpdate` (`Get-PSModuleUpdate`,
-  backed by `Find-PSResource`) for the available version instead of calling `Find-Module` itself, so NovaModuleTools
-  uses `PSModuleUpdate` for every update lookup. The lookup time limit is now 6 seconds instead of 3, because the
-  previous `Find-Module` lookup often exceeded 3 seconds and silently skipped the notification. When `PSModuleUpdate`
-  1.0.0 or later is not installed, the notification now suggests running `nova update` (which installs it) instead of
-  staying silent.
-
 ### Deprecated
 
 ### Removed
@@ -23,6 +16,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 ### Security
+
+## [3.6.0] - 2026-12-09
+
+### Changed
+
+- The update notification shown by `nova build` and other commands now asks `PSModuleUpdate` (`Get-PSModuleUpdate`,
+  backed by `Find-PSResource`) for the available version instead of calling `Find-Module` itself, so NovaModuleTools
+  uses `PSModuleUpdate` for every update lookup. The lookup time limit is now 6 seconds instead of 3, because the
+  previous `Find-Module` lookup often exceeded 3 seconds and silently skipped the notification. When `PSModuleUpdate`
+  1.0.0 or later is not installed, the notification now suggests running `nova update` (which installs it) instead of
+  staying silent.
 
 ## [3.5.2] - 2026-12-09
 
@@ -609,7 +613,8 @@ This release was yanked because it removed the implicit `Pester` dependency, bef
 - First release to `psgallery`
 - All basic functionality of Module is ready
 
-[Unreleased]: https://github.com/stiwicourage/NovaModuleTools/compare/3.5.2...HEAD
+[Unreleased]: https://github.com/stiwicourage/NovaModuleTools/compare/3.6.0...HEAD
+[3.6.0]: https://github.com/stiwicourage/NovaModuleTools/compare/3.5.2...3.6.0
 [3.5.2]: https://github.com/stiwicourage/NovaModuleTools/compare/3.5.1...3.5.2
 [3.5.1]: https://github.com/stiwicourage/NovaModuleTools/compare/3.5.0...3.5.1
 [3.5.0]: https://github.com/stiwicourage/NovaModuleTools/compare/3.4.2...3.5.0
