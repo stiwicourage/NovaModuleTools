@@ -6,56 +6,48 @@ $VerbosePreference = 'SilentlyContinue'
 $ErrorActionPreference = 'Stop'
 $repositoryName = 'PSGallery'
 
-function Get-PrereleaseLabel {
-    param([object]$Item)
-
-    if ($null -eq $Item) {
-        return $null
-    }
-
-    $metadata = $Item.AdditionalMetadata
-    if ($metadata -is [System.Collections.IDictionary]) {
-        return $metadata['Prerelease']
-    }
-
-    if ($null -ne $metadata -and $metadata.PSObject.Properties.Name -contains 'Prerelease') {
-        return $metadata.Prerelease
-    }
-
-    if ($Item.PSObject.Properties.Name -contains 'Prerelease') {
-        return $Item.Prerelease
-    }
-
-    return $null
-}
-
 function ConvertTo-VersionInfo {
     param(
-        [object]$Item,
+        [object]$Plan,
         [string]$Channel
     )
 
-    if ($null -eq $Item) {
+    if ($null -eq $Plan -or [string]::IsNullOrWhiteSpace($Plan.TargetVersion)) {
         return $null
-    }
-
-    $versionText = $Item.Version.ToString()
-    $prereleaseLabel = Get-PrereleaseLabel -Item $Item
-    if (-not [string]::IsNullOrWhiteSpace($prereleaseLabel) -and $versionText -notmatch '-[^-]+$') {
-        $versionText = "$versionText-$prereleaseLabel"
     }
 
     return [pscustomobject]@{
         ModuleName = $ResolvedModuleName
         Channel = $Channel
         Repository = $repositoryName
-        Version = $versionText
+        Version = [string]$Plan.TargetVersion
     }
 }
 
-$stableItem = Find-Module $ResolvedModuleName -Repository $repositoryName -ErrorAction Stop -WarningAction SilentlyContinue
-$prereleaseItem = if ($IncludePrerelease) {
-    Find-Module $ResolvedModuleName -Repository $repositoryName -AllowPrerelease -ErrorAction Stop -WarningAction SilentlyContinue
+function Get-UpdatePlan {
+    param(
+        [object]$Module,
+        [string]$PolicyChannel
+    )
+
+    Get-PSModuleUpdate -Module $Module -Repository $repositoryName -Policy @{Channel = $PolicyChannel} -ErrorAction Stop
+}
+
+try {
+    Import-Module -Name PSModuleUpdate -MinimumVersion ([version]'1.0.0') -ErrorAction Stop
+}
+catch {
+    return [pscustomobject]@{PmuUnavailable = $true}
+}
+
+$installedModule = @(Get-Module -Name $ResolvedModuleName -ListAvailable) | Sort-Object Version -Descending | Select-Object -First 1
+if ($null -eq $installedModule) {
+    return $null
+}
+
+$stablePlan = Get-UpdatePlan -Module $installedModule -PolicyChannel 'Stable'
+$prereleasePlan = if ($IncludePrerelease) {
+    Get-UpdatePlan -Module $installedModule -PolicyChannel 'IncludePrerelease'
 }
 else {
     $null
@@ -63,6 +55,6 @@ else {
 
 [pscustomobject]@{
     SourceRepository = $repositoryName
-    Stable = ConvertTo-VersionInfo -Item $stableItem -Channel 'Stable'
-    Prerelease = ConvertTo-VersionInfo -Item $prereleaseItem -Channel 'Prerelease'
+    Stable = ConvertTo-VersionInfo -Plan $stablePlan -Channel 'Stable'
+    Prerelease = ConvertTo-VersionInfo -Plan $prereleasePlan -Channel 'Prerelease'
 }

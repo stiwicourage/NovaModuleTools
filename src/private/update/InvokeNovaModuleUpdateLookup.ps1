@@ -3,7 +3,7 @@ function Invoke-NovaModuleUpdateLookup {
     param(
         [string]$ModuleName = 'NovaModuleTools',
         [bool]$AllowPrereleaseNotifications,
-        [int]$TimeoutMilliseconds = 3000,
+        [int]$TimeoutMilliseconds = 6000,
         [string]$LookupScript
     )
 

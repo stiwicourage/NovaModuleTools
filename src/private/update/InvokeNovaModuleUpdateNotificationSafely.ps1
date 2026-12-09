@@ -1,7 +1,7 @@
 function Invoke-NovaModuleUpdateNotificationSafely {
     [CmdletBinding()]
     param(
-        [int]$TimeoutMilliseconds = 3000
+        [int]$TimeoutMilliseconds = 6000
     )
 
     try {
