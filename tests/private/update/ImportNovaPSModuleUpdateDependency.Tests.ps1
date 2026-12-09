@@ -12,12 +12,12 @@ Describe 'Import-NovaPSModuleUpdateDependency' {
     }
 
     It 'imports PSModuleUpdate with the supported minimum version when it is installed' {
-        Mock Get-Module {[pscustomobject]@{Name = 'PSModuleUpdate'; Version = [version]'0.3.0'}}
+        Mock Get-Module { [pscustomobject]@{ Name = 'PSModuleUpdate'; Version = [version]'1.0.0' } }
 
         Import-NovaPSModuleUpdateDependency -Cmdlet (New-NovaTestShouldProcessCmdlet -Approve $true)
 
         Should -Invoke Install-PSResource -Times 0
-        Should -Invoke Import-Module -Times 1 -ParameterFilter {$Name -eq 'PSModuleUpdate' -and $MinimumVersion -eq [version]'0.3.0'}
+        Should -Invoke Import-Module -Times 1 -ParameterFilter { $Name -eq 'PSModuleUpdate' -and $MinimumVersion -eq [version]'1.0.0' }
     }
 
     It 'installs PSModuleUpdate into CurrentUser when only an older version is available and the install is approved' {
@@ -28,7 +28,7 @@ Describe 'Import-NovaPSModuleUpdateDependency' {
 
         $cmdlet.Target | Should -Be 'PSModuleUpdate'
         Should -Invoke Install-PSResource -Times 1 -ParameterFilter {
-            $Name -eq 'PSModuleUpdate' -and $Version -eq '[0.3.0,)' -and $Repository -eq 'PSGallery' -and $Scope -eq 'CurrentUser'
+            $Name -eq 'PSModuleUpdate' -and $Version -eq '[1.0.0,)' -and $Repository -eq 'PSGallery' -and $Scope -eq 'CurrentUser'
         }
         Should -Invoke Import-Module -Times 1
     }

@@ -4,7 +4,7 @@ function Import-NovaPSModuleUpdateDependency {
         [Parameter(Mandatory)][object]$Cmdlet
     )
 
-    $minimumVersion = [version]'0.3.0'
+    $minimumVersion = [version]'1.0.0'
     if (-not (Test-NovaPSModuleUpdateInstalled -MinimumVersion $minimumVersion)) {
         Install-NovaPSModuleUpdateDependency -Cmdlet $Cmdlet -MinimumVersion $minimumVersion
     }

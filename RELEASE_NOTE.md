@@ -14,6 +14,9 @@ This file summarizes the release notes for NovaModuleTools. **UNRELEASED** chang
 
 ### Fixed
 
+- `nova update` no longer fails with "The native worker requires the current built PMU module instance". It now requires
+  `PSModuleUpdate` 1.0.0 or later and installs it for you when needed.
+
 ### Security
 
 ## [3.5.1] - 2026-12-06
