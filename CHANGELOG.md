@@ -33,6 +33,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- `Update-NovaModuleTool` and `% nova update` now require `PSModuleUpdate` 1.0.0 or later. Earlier versions failed with
+  "The native worker requires the current built PMU module instance" because `PSModuleUpdate` could not find itself when
+  imported from within NovaModuleTools.
 - `Invoke-NovaBuild` no longer writes NovaModuleTools' schema into `docs/schema/v{major}/project.json` of consumer projects, which could publish it on unrelated GitHub Pages sites.
 
 ## [3.5.0] - 2026-11-22

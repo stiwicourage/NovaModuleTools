@@ -31,7 +31,11 @@ The cmdlet is also available through the compatibility alias `Update-NovaModuleT
 
 `Update-NovaModuleTool` uses the `PSModuleUpdate` module to resolve and install the update. `PSModuleUpdate` stages and verifies the new version with `Microsoft.PowerShell.PSResourceGet` before it activates it. Before it installs anything, it resolves the best available update candidate by using the stored prerelease preference exposed through `Get-NovaUpdateNotificationPreference`, `Set-NovaUpdateNotificationPreference`, and those PowerShell preference commands.
 
-`PSModuleUpdate` is loaded only when you run the self-update command. If `PSModuleUpdate` 0.3.0 or later is not installed, `Update-NovaModuleTool` installs it from PowerShell Gallery for the current user first. Build and init update notifications do not need `PSModuleUpdate`. It is intentionally not a required module of NovaModuleTools: NovaModuleTools is often installed in CI environments that always fetch the latest version and never self-update, so those environments do not need to download `PSModuleUpdate`.
+`PSModuleUpdate` is loaded only when you run the self-update command. If `PSModuleUpdate` 1.0.0 or later is not
+installed, `Update-NovaModuleTool` installs it from PowerShell Gallery for the current user first. Build and init update
+notifications do not need `PSModuleUpdate`. It is intentionally not a required module of NovaModuleTools:
+NovaModuleTools is often installed in CI environments that always fetch the latest version and never self-update, so
+those environments do not need to download `PSModuleUpdate`.
 
 The update keeps the scope of the installed module. When `NovaModuleTools` is installed for all users, run the command from an elevated PowerShell session.
 
