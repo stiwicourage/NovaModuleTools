@@ -15,11 +15,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+### Security
+
+## [3.5.2] - 2026-12-09
+
+### Fixed
+
 - `Update-NovaModuleTool` and `% nova update` now require `PSModuleUpdate` 1.0.0 or later. Earlier versions failed with
   "The native worker requires the current built PMU module instance" because `PSModuleUpdate` could not find itself when
   imported from within NovaModuleTools.
-
-### Security
 
 ## [3.5.1] - 2026-12-06
 
@@ -598,7 +602,8 @@ This release was yanked because it removed the implicit `Pester` dependency, bef
 - First release to `psgallery`
 - All basic functionality of Module is ready
 
-[Unreleased]: https://github.com/stiwicourage/NovaModuleTools/compare/3.5.1...HEAD
+[Unreleased]: https://github.com/stiwicourage/NovaModuleTools/compare/3.5.2...HEAD
+[3.5.2]: https://github.com/stiwicourage/NovaModuleTools/compare/3.5.1...3.5.2
 [3.5.1]: https://github.com/stiwicourage/NovaModuleTools/compare/3.5.0...3.5.1
 [3.5.0]: https://github.com/stiwicourage/NovaModuleTools/compare/3.4.2...3.5.0
 [3.4.2]: https://github.com/stiwicourage/NovaModuleTools/compare/3.4.1...3.4.2
