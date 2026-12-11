@@ -7,16 +7,10 @@ function Invoke-NovaCliNotificationCommand {
     )
 
     $notificationAction = ConvertFrom-NovaNotificationCliArgument -Arguments $Arguments
-
-    switch ($notificationAction) {
-        'status' {
-            return Get-NovaUpdateNotificationPreference @CommonParameters
-        }
-        'enable' {
-            return Set-NovaUpdateNotificationPreference -EnablePrereleaseNotifications @MutatingCommonParameters
-        }
-        default {
-            return Set-NovaUpdateNotificationPreference -DisablePrereleaseNotifications @MutatingCommonParameters
-        }
+    if ($notificationAction -eq 'status') {
+        return Get-NovaUpdateNotificationPreference @CommonParameters
     }
+
+    $switchParameter = $notificationAction -eq 'enable' ? @{EnablePrereleaseNotifications = $true} : @{DisablePrereleaseNotifications = $true}
+    return Set-NovaUpdateNotificationPreference @switchParameter @MutatingCommonParameters
 }

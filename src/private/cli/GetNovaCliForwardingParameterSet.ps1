@@ -1,25 +1,29 @@
 function Get-NovaCliForwardingParameterSet {
     [CmdletBinding()]
     [OutputType([hashtable])]
-    param(
-        [Parameter(Mandatory)][hashtable]$BoundParameters,
-        [switch]$IncludeShouldProcess
-    )
+    param([Parameter(Mandatory)][hashtable]$BoundParameters, [switch]$IncludeShouldProcess)
 
     $parameters = @{}
-    if ( $BoundParameters.ContainsKey('Verbose')) {
+    if ($BoundParameters.ContainsKey('Verbose')) {
         $parameters.Verbose = $true
     }
 
     if ($IncludeShouldProcess) {
-        if ($WhatIfPreference) {
-            $parameters.WhatIf = $true
-        }
-
-        if ( $BoundParameters.ContainsKey('Confirm')) {
-            $parameters.Confirm = [bool]$BoundParameters.Confirm
-        }
+        Add-NovaCliShouldProcessParameter -Parameters $parameters -BoundParameters $BoundParameters -WhatIfEnabled:$WhatIfPreference
     }
 
     return $parameters
+}
+
+function Add-NovaCliShouldProcessParameter {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][hashtable]$Parameters, [Parameter(Mandatory)][hashtable]$BoundParameters, [switch]$WhatIfEnabled)
+
+    if ($WhatIfEnabled) {
+        $Parameters.WhatIf = $true
+    }
+
+    if ($BoundParameters.ContainsKey('Confirm')) {
+        $Parameters.Confirm = [bool]$BoundParameters.Confirm
+    }
 }

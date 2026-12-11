@@ -21,6 +21,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   routing helpers are split into smaller table-driven functions to improve maintainability; behavior is unchanged.
 - The internal CLI install, init, copilot and command-result helpers are split into smaller single-purpose functions to
   improve maintainability; behavior is unchanged.
+- The internal CLI mode, header, forwarding, notification, help-definition and awesome-host helpers are split into
+  smaller single-purpose functions to improve maintainability; behavior is unchanged.
 - The internal test workflow is split into focused helpers, with source-mirrored tests for the extracted files, making
   progress handling and test maintenance easier to follow without changing the public workflow.
 - The internal test workflow context builder is split into small single-purpose helpers, improving maintainability
