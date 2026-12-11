@@ -9,17 +9,10 @@ function Get-AliasInFunctionFromFile {
     param($filePath)
     try {
         $ast = [System.Management.Automation.Language.Parser]::ParseFile($filePath, [ref]$null, [ref]$null)
+        $isFunction = {param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst]}
+        $paramsAttributes = $ast.FindAll($isFunction, $true)[0].Body.ParamBlock.Attributes
 
-        $functionNodes = $ast.FindAll({
-            param($node)
-            $node -is [System.Management.Automation.Language.FunctionDefinitionAst]
-        }, $true)
-
-        $function = $functionNodes[0]
-        $paramsAttributes = $function.Body.ParamBlock.Attributes
-
-        $aliases = ($paramsAttributes | Where-Object {$_.TypeName -like 'Alias'} | ForEach-Object PositionalArguments).Value
-        $aliases
+        ($paramsAttributes | Where-Object {$_.TypeName -like 'Alias'} | ForEach-Object PositionalArguments).Value
     } catch {
         return
     }

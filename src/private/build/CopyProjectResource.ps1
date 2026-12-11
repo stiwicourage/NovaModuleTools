@@ -1,24 +1,17 @@
 function Copy-ProjectResource {
     [CmdletBinding()]
-    param(
-        [pscustomobject]$ProjectInfo
-    )
+    param([pscustomobject]$ProjectInfo)
 
     $data = Get-NovaBuildProjectInfo -ProjectInfo $ProjectInfo
     $resourceFolder = Get-ProjectResourceFolderPath -ProjectRoot $data.ProjectRoot
-    if (-not (Test-Path $resourceFolder)) {
-        return
-    }
-
-    $resourceItemList = @(Get-ProjectResourceItemList -ResourceFolder $resourceFolder)
+    $resourceItemList = (Test-Path $resourceFolder) ? @(Get-ProjectResourceItemList -ResourceFolder $resourceFolder) : @()
     if ($resourceItemList.Count -eq 0) {
         return
     }
 
     if ($data.CopyResourcesToModuleRoot) {
         Copy-ProjectResourceContentToModuleRoot -ItemList $resourceItemList -OutputModuleDir $data.OutputModuleDir
-        return
+    } else {
+        Copy-ProjectResourceFolderToOutputModuleDir -ResourceFolder $resourceFolder -OutputModuleDir $data.OutputModuleDir
     }
-
-    Copy-ProjectResourceFolderToOutputModuleDir -ResourceFolder $resourceFolder -OutputModuleDir $data.OutputModuleDir
 }

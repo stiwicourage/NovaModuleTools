@@ -27,6 +27,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   improve maintainability; behavior is unchanged.
 - The internal build workflow, manifest, help, module and data-literal helpers are split into smaller single-purpose
   functions to improve maintainability; behavior is unchanged.
+- The internal build helpers for project preamble, ordered script discovery, help locale, resource copy, dist reset,
+  manifest schema, alias discovery and the build workflow context are split into smaller helpers without behavior
+  changes.
 - The internal test workflow is split into focused helpers, with source-mirrored tests for the extracted files, making
   progress handling and test maintenance easier to follow without changing the public workflow.
 - The internal test workflow context builder is split into small single-purpose helpers, improving maintainability
