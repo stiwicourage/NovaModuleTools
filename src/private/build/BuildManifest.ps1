@@ -1,45 +1,68 @@
 function Build-Manifest {
     [CmdletBinding()]
-    param(
-        [pscustomobject]$ProjectInfo
-    )
+    param([pscustomobject]$ProjectInfo)
 
     Write-Verbose 'Building psd1 data file Manifest'
     $data = Get-NovaBuildProjectInfo -ProjectInfo $ProjectInfo
-    $exportDefinition = Get-ManifestExportDefinition -PublicDir $data.PublicDir
-    $formatFiles = Get-ManifestResourceFilePath -ResourcesDir $data.ResourcesDir -CopyResourcesToModuleRoot:$data.CopyResourcesToModuleRoot -Filter '*Format.ps1xml'
-    $typeFiles = Get-ManifestResourceFilePath -ResourcesDir $data.ResourcesDir -CopyResourcesToModuleRoot:$data.CopyResourcesToModuleRoot -Filter '*Types.ps1xml'
-
-    $ManfiestAllowedParams = (Get-Command New-ModuleManifest).Parameters.Keys
-    Assert-ManifestSchema -Manifest $data.Manifest -AllowedParameter $ManfiestAllowedParams
-    $sv = [semver]$data.Version
-    $ParmsManifest = @{
-        Path = $data.ManifestFilePSD1
-        Description = $data.Description
-        FunctionsToExport = $exportDefinition.FunctionToExport
-        AliasesToExport = $exportDefinition.AliasToExport
-        RootModule = "$( $data.ProjectName ).psm1"
-        ModuleVersion = [version]$sv
-        FormatsToProcess = $formatFiles
-        TypesToProcess = $typeFiles
-    }
-
-    ## Release lable
-    if ($sv.PreReleaseLabel) {
-        $ParmsManifest['Prerelease'] = $sv.PreReleaseLabel
-    }
-
-    Add-AllowedManifestParameterEntry -ManifestParameters $ParmsManifest -Manifest $data.Manifest -AllowedParameter $ManfiestAllowedParams
-
-    try {
-        New-ModuleManifest @ParmsManifest
-    } catch {
-        Stop-NovaOperation -Message ('Failed to create Manifest: {0}' -f $_.Exception.Message) -ErrorId 'Nova.Dependency.ModuleManifestCreationFailed' -Category OpenError -TargetObject $data.ManifestFilePSD1
-    }
+    $allowedParameter = (Get-Command New-ModuleManifest).Parameters.Keys
+    Assert-ManifestSchema -Manifest $data.Manifest -AllowedParameter $allowedParameter
+    $manifestParameters = Get-NovaManifestCoreParameterTable -Data $data
+    Add-AllowedManifestParameterEntry -ManifestParameters $manifestParameters -Manifest $data.Manifest -AllowedParameter $allowedParameter
+    New-NovaModuleManifestFile -ManifestParameters $manifestParameters
 
     if ($data.Manifest.Contains('PrivateData') -and $data.Manifest['PrivateData'] -is [System.Collections.IDictionary]) {
         Update-ManifestPrivateData -ManifestPath $data.ManifestFilePSD1 -PrivateData $data.Manifest['PrivateData']
         Assert-GeneratedManifestPrivateDataCanBeImported -ManifestPath $data.ManifestFilePSD1
+    }
+}
+
+function Get-NovaManifestCoreParameterTable {
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param([Parameter(Mandatory)]$Data)
+
+    $exportDefinition = Get-ManifestExportDefinition -PublicDir $Data.PublicDir
+    $sv = [semver]$Data.Version
+    $parameters = @{
+        Path = $Data.ManifestFilePSD1; Description = $Data.Description
+        FunctionsToExport = $exportDefinition.FunctionToExport
+        AliasesToExport = $exportDefinition.AliasToExport
+        RootModule = "$( $Data.ProjectName ).psm1"
+        ModuleVersion = [version]$sv
+    }
+
+    return $parameters + (Get-NovaManifestResourceParameterTable -Data $Data) + (Get-NovaManifestPrereleaseParameterTable -Version $sv)
+}
+
+function Get-NovaManifestPrereleaseParameterTable {
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param([Parameter(Mandatory)][semver]$Version)
+
+    return $Version.PreReleaseLabel ? @{Prerelease = $Version.PreReleaseLabel} : @{}
+}
+
+function Get-NovaManifestResourceParameterTable {
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param([Parameter(Mandatory)]$Data)
+
+    $resourceArgument = @{ResourcesDir = $Data.ResourcesDir; CopyResourcesToModuleRoot = $Data.CopyResourcesToModuleRoot}
+
+    return @{
+        FormatsToProcess = Get-ManifestResourceFilePath @resourceArgument -Filter '*Format.ps1xml'
+        TypesToProcess = Get-ManifestResourceFilePath @resourceArgument -Filter '*Types.ps1xml'
+    }
+}
+
+function New-NovaModuleManifestFile {
+    [CmdletBinding(SupportsShouldProcess)]
+    param([Parameter(Mandatory)][hashtable]$ManifestParameters)
+
+    try {
+        New-ModuleManifest @ManifestParameters
+    } catch {
+        Stop-NovaOperation -Message ('Failed to create Manifest: {0}' -f $_.Exception.Message) -ErrorId 'Nova.Dependency.ModuleManifestCreationFailed' -Category OpenError -TargetObject $ManifestParameters.Path
     }
 }
 
@@ -58,20 +81,13 @@ function Assert-GeneratedManifestPrivateDataCanBeImported {
 
 function Get-ManifestExportDefinition {
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][string]$PublicDir
-    )
+    param([Parameter(Mandatory)][string]$PublicDir)
 
-    $functionToExport = @()
-    $aliasToExport = @()
-    foreach ($publicFunctionFile in @(Get-ChildItem -Path $PublicDir -Filter *.ps1)) {
-        $functionToExport += Get-FunctionNameFromFile -filePath $publicFunctionFile.FullName
-        $aliasToExport += Get-AliasInFunctionFromFile -filePath $publicFunctionFile.FullName
-    }
+    $publicFileList = @(Get-ChildItem -Path $PublicDir -Filter *.ps1)
 
     return [pscustomobject]@{
-        FunctionToExport = $functionToExport
-        AliasToExport = $aliasToExport
+        FunctionToExport = @($publicFileList | ForEach-Object {Get-FunctionNameFromFile -filePath $_.FullName})
+        AliasToExport = @($publicFileList | ForEach-Object {Get-AliasInFunctionFromFile -filePath $_.FullName})
     }
 }
 
@@ -84,17 +100,9 @@ function Get-ManifestResourceFilePath {
         [switch]$CopyResourcesToModuleRoot
     )
 
-    $resourceFilePath = @()
-    Get-ChildItem -Path $ResourcesDir -File -Filter $Filter -ErrorAction SilentlyContinue | ForEach-Object {
-        if ($CopyResourcesToModuleRoot) {
-            $resourceFilePath += $_.Name
-            return
-        }
+    $prefix = $CopyResourcesToModuleRoot ? '' : 'resources/'
 
-        $resourceFilePath += "resources/$( $_.Name )"
-    }
-
-    return $resourceFilePath
+    return @(Get-ChildItem -Path $ResourcesDir -File -Filter $Filter -ErrorAction SilentlyContinue | ForEach-Object {"$prefix$( $_.Name )"})
 }
 
 function Add-AllowedManifestParameterEntry {
@@ -105,13 +113,8 @@ function Add-AllowedManifestParameterEntry {
         [Parameter(Mandatory)][string[]]$AllowedParameter
     )
 
-    foreach ($name in $Manifest.Keys) {
-        if ($name -eq 'PrivateData' -or $AllowedParameter -notcontains $name) {
-            continue
-        }
-
-        if ($Manifest.$name) {
-            $ManifestParameters.add($name, $Manifest.$name)
-        }
+    $eligibleName = @($Manifest.Keys | Where-Object {$_ -ne 'PrivateData' -and $AllowedParameter -contains $_ -and $Manifest.$_})
+    foreach ($name in $eligibleName) {
+        $ManifestParameters.add($name, $Manifest.$name)
     }
 }

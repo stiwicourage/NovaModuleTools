@@ -1,74 +1,82 @@
 function Invoke-NovaBuildWorkflow {
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][pscustomobject]$WorkflowContext
-    )
+    param([Parameter(Mandatory)][pscustomobject]$WorkflowContext)
 
-    $projectInfo = $WorkflowContext.ProjectInfo
-    $continuousIntegrationRequested = ($WorkflowContext.PSObject.Properties.Name -contains 'ContinuousIntegrationRequested') -and $WorkflowContext.ContinuousIntegrationRequested
-    $overrideWarningRequested = ($WorkflowContext.PSObject.Properties.Name -contains 'OverrideWarningRequested') -and $WorkflowContext.OverrideWarningRequested
-    $progressActivity = 'Building Nova module'
+    $activity = 'Building Nova module'
 
     try {
-        Invoke-NovaBuildWorkflowStep -Activity $progressActivity -Status 'Validating public command layout' -PercentComplete 10 -Action {
-            Assert-NovaPublicFunctionFileLayout -ProjectInfo $projectInfo -OverrideWarningRequested:$overrideWarningRequested
-        }
+        Invoke-NovaBuildWorkflowStepList -Activity $activity -WorkflowContext $WorkflowContext
 
-        Invoke-NovaBuildWorkflowStep -Activity $progressActivity -Status 'Resetting dist output' -PercentComplete 20 -Action {
-            Reset-ProjectDist -ProjectInfo $projectInfo -Confirm:$false
-        }
-
-        Invoke-NovaBuildWorkflowStep -Activity $progressActivity -Status 'Building module output' -PercentComplete 35 -Action {
-            Build-Module -ProjectInfo $projectInfo
-        }
-
-        Invoke-NovaBuildWorkflowStep -Activity $progressActivity -Status 'Validating duplicate function names' -PercentComplete 50 -Action {
-            Invoke-NovaBuildDuplicateValidation -ProjectInfo $projectInfo
-        }
-
-        Invoke-NovaBuildWorkflowStep -Activity $progressActivity -Status 'Writing module manifest' -PercentComplete 65 -Action {
-            Build-Manifest -ProjectInfo $projectInfo
-        }
-
-        Invoke-NovaBuildWorkflowStep -Activity $progressActivity -Status 'Building command help' -PercentComplete 78 -Action {
-            Build-Help -ProjectInfo $projectInfo
-        }
-
-        Invoke-NovaBuildWorkflowStep -Activity $progressActivity -Status 'Copying project resources' -PercentComplete 88 -Action {
-            Copy-ProjectResource -ProjectInfo $projectInfo
-        }
-
-        Invoke-NovaBuildWorkflowStep -Activity $progressActivity -Status 'Checking update notifications' -PercentComplete 94 -Action {
-            Invoke-NovaModuleUpdateNotificationSafely
-        }
-
-        if ($continuousIntegrationRequested) {
-            Write-NovaBuildWorkflowResult -ProjectInfo $projectInfo
-
-            Invoke-NovaBuildWorkflowStep -Activity $progressActivity -Status 'Refreshing the current session with the built module' -PercentComplete 98 -Action {
-                $null = Import-NovaBuiltModuleForCi -ProjectInfo $projectInfo
-            }
-
+        if (Test-NovaBuildWorkflowFlag -WorkflowContext $WorkflowContext -Name 'ContinuousIntegrationRequested') {
+            Invoke-NovaBuildContinuousIntegrationRefresh -ProjectInfo $WorkflowContext.ProjectInfo -Activity $activity
             return
         }
     } finally {
-        Write-Progress -Activity $progressActivity -Completed
+        Write-Progress -Activity $activity -Completed
     }
 
-    Write-NovaBuildWorkflowResult -ProjectInfo $projectInfo
+    Write-NovaBuildWorkflowResult -ProjectInfo $WorkflowContext.ProjectInfo
+}
+
+function Invoke-NovaBuildWorkflowStepList {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Activity, [Parameter(Mandatory)][pscustomobject]$WorkflowContext)
+
+    $overrideWarningRequested = Test-NovaBuildWorkflowFlag -WorkflowContext $WorkflowContext -Name 'OverrideWarningRequested'
+    foreach ($step in (Get-NovaBuildWorkflowStepList)) {
+        Invoke-NovaBuildWorkflowStep -Activity $Activity -Step $step -ArgumentList $WorkflowContext.ProjectInfo, $overrideWarningRequested
+    }
+}
+
+function Invoke-NovaBuildContinuousIntegrationRefresh {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][pscustomobject]$ProjectInfo, [Parameter(Mandatory)][string]$Activity)
+
+    Write-NovaBuildWorkflowResult -ProjectInfo $ProjectInfo
+    Invoke-NovaBuildWorkflowStep -Activity $Activity -Step @{Status = 'Refreshing the current session with the built module'; PercentComplete = 98; Action = {$null = Import-NovaBuiltModuleForCi -ProjectInfo $ProjectInfo}}
+}
+
+function Test-NovaBuildWorkflowFlag {
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([Parameter(Mandatory)][pscustomobject]$WorkflowContext, [Parameter(Mandatory)][string]$Name)
+
+    return ($WorkflowContext.PSObject.Properties.Name -contains $Name) -and [bool]$WorkflowContext.$Name
+}
+
+function Get-NovaBuildWorkflowStepList {
+    [CmdletBinding()]
+    [OutputType([object[]])]
+    param()
+
+    return @(
+        @{Status = 'Validating public command layout'; PercentComplete = 10; Action = {param($Project, $Override) Assert-NovaPublicFunctionFileLayout -ProjectInfo $Project -OverrideWarningRequested:$Override}}
+        @{Status = 'Resetting dist output'; PercentComplete = 20; Action = {param($Project) Reset-ProjectDist -ProjectInfo $Project -Confirm:$false}}
+        Get-NovaBuildOutputStepList
+    )
+}
+
+function Get-NovaBuildOutputStepList {
+    [CmdletBinding()]
+    [OutputType([object[]])]
+    param()
+
+    return @(
+        @{Status = 'Building module output'; PercentComplete = 35; Action = {param($Project) Build-Module -ProjectInfo $Project}}
+        @{Status = 'Validating duplicate function names'; PercentComplete = 50; Action = {param($Project) Invoke-NovaBuildDuplicateValidation -ProjectInfo $Project}}
+        @{Status = 'Writing module manifest'; PercentComplete = 65; Action = {param($Project) Build-Manifest -ProjectInfo $Project}}
+        @{Status = 'Building command help'; PercentComplete = 78; Action = {param($Project) Build-Help -ProjectInfo $Project}}
+        @{Status = 'Copying project resources'; PercentComplete = 88; Action = {param($Project) Copy-ProjectResource -ProjectInfo $Project}}
+        @{Status = 'Checking update notifications'; PercentComplete = 94; Action = {Invoke-NovaModuleUpdateNotificationSafely}}
+    )
 }
 
 function Invoke-NovaBuildWorkflowStep {
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][string]$Activity,
-        [Parameter(Mandatory)][string]$Status,
-        [Parameter(Mandatory)][int]$PercentComplete,
-        [Parameter(Mandatory)][scriptblock]$Action
-    )
+    param([Parameter(Mandatory)][string]$Activity, [Parameter(Mandatory)][hashtable]$Step, [object[]]$ArgumentList = @())
 
-    Write-Progress -Activity $Activity -Status $Status -PercentComplete $PercentComplete
-    & $Action
+    Write-Progress -Activity $Activity -Status $Step.Status -PercentComplete $Step.PercentComplete
+    & $Step.Action @ArgumentList
 }
 
 function Write-NovaBuildWorkflowResult {

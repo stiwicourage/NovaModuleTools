@@ -1,37 +1,30 @@
 function ConvertTo-PowerShellDataLiteral {
     [CmdletBinding()]
     [OutputType([string])]
-    param(
-        [AllowNull()]$Value,
-        [int]$IndentLevel = 0
-    )
+    param([AllowNull()]$Value, [int]$IndentLevel = 0)
+
+    if ($Value -is [System.Collections.IDictionary] -or (Test-PowerShellDataList -Value $Value)) {
+        return ConvertTo-PowerShellCollectionLiteral -Value $Value -IndentLevel $IndentLevel
+    }
+
+    return ConvertTo-PowerShellScalarLiteral -Value $Value
+}
+
+function ConvertTo-PowerShellScalarLiteral {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([AllowNull()]$Value)
 
     if ($null -eq $Value) {
         return '$null'
     }
 
-    if ($Value -is [string]) {
-        return ConvertTo-PowerShellQuotedStringLiteral -Value $Value
-    }
-
     if ($Value -is [bool]) {
-        if ($Value) {
-            return '$true'
-        }
-
-        return '$false'
+        return $Value ? '$true' : '$false'
     }
 
     if (Test-PowerShellDataNumber -Value $Value) {
         return [System.Management.Automation.LanguagePrimitives]::ConvertTo($Value, [string], [System.Globalization.CultureInfo]::InvariantCulture)
-    }
-
-    if ($Value -is [System.Collections.IDictionary]) {
-        return ConvertTo-PowerShellCollectionLiteral -Value $Value -IndentLevel $IndentLevel
-    }
-
-    if (Test-PowerShellDataList -Value $Value) {
-        return ConvertTo-PowerShellCollectionLiteral -Value $Value -IndentLevel $IndentLevel
     }
 
     return ConvertTo-PowerShellQuotedStringLiteral -Value ([string]$Value)
@@ -51,27 +44,11 @@ function ConvertTo-PowerShellQuotedStringLiteral {
 function Test-PowerShellDataNumber {
     [CmdletBinding()]
     [OutputType([bool])]
-    param(
-        [AllowNull()]$Value
-    )
+    param([AllowNull()]$Value)
 
-    if ($Value -isnot [ValueType]) {
-        return $false
-    }
+    $numberTypeList = 'Byte', 'SByte', 'Int16', 'UInt16', 'Int32', 'UInt32', 'Int64', 'UInt64', 'Decimal', 'Double', 'Single'
 
-    return @(
-        'System.Byte'
-        'System.SByte'
-        'System.Int16'
-        'System.UInt16'
-        'System.Int32'
-        'System.UInt32'
-        'System.Int64'
-        'System.UInt64'
-        'System.Decimal'
-        'System.Double'
-        'System.Single'
-    ) -contains $Value.GetType().FullName
+    return $Value -is [ValueType] -and "System.$( $Value.GetType().Name )" -eq $Value.GetType().FullName -and $numberTypeList -contains $Value.GetType().Name
 }
 
 function Test-PowerShellDataList {
@@ -86,21 +63,16 @@ function Test-PowerShellDataList {
 
 function ConvertTo-PowerShellCollectionLiteral {
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)]$Value,
-        [int]$IndentLevel = 0
-    )
+    param([Parameter(Mandatory)]$Value, [int]$IndentLevel = 0)
 
     $blockMetadata = Get-PowerShellCollectionBlockDescriptor -Value $Value
     if ($null -ne $blockMetadata.EmptyLiteral) {
         return $blockMetadata.EmptyLiteral
     }
 
-    return Format-PowerShellDataBlock `
-        -OpeningToken $blockMetadata.OpeningToken `
-        -ItemList (Get-PowerShellCollectionBlockItemList -Value $Value -IndentLevel $IndentLevel) `
-        -IndentLevel $IndentLevel `
-        -ClosingToken $blockMetadata.ClosingToken
+    $itemList = Get-PowerShellCollectionBlockItemList -Value $Value -IndentLevel $IndentLevel
+
+    return Format-PowerShellDataBlock -OpeningToken $blockMetadata.OpeningToken -ItemList $itemList -IndentLevel $IndentLevel -ClosingToken $blockMetadata.ClosingToken
 }
 
 function Get-PowerShellDataIndent {
@@ -153,41 +125,38 @@ function Get-PowerShellCollectionBlockDescriptorForCount {
         [Parameter(Mandatory)][string]$ClosingToken
     )
 
-    if ($Count -eq 0) {
-        return [pscustomobject]@{
-            EmptyLiteral = $EmptyLiteral
-            OpeningToken = $null
-            ClosingToken = $null
-        }
-    }
+    $isEmpty = $Count -eq 0
 
     return [pscustomobject]@{
-        EmptyLiteral = $null
-        OpeningToken = $OpeningToken
-        ClosingToken = $ClosingToken
+        EmptyLiteral = $isEmpty ? $EmptyLiteral : $null
+        OpeningToken = $isEmpty ? $null : $OpeningToken
+        ClosingToken = $isEmpty ? $null : $ClosingToken
     }
 }
 
 function Get-PowerShellCollectionBlockItemList {
     [CmdletBinding()]
     [OutputType([string])]
-    param(
-        [Parameter(Mandatory)]$Value,
-        [int]$IndentLevel = 0
-    )
+    param([Parameter(Mandatory)]$Value, [int]$IndentLevel = 0)
 
     $childIndent = Get-PowerShellDataIndent -IndentLevel ($IndentLevel + 1)
     if ($Value -is [System.Collections.IDictionary]) {
-        foreach ($key in (Get-PowerShellDataDictionaryKeyList -Dictionary $Value)) {
-            $keyLiteral = ConvertTo-PowerShellQuotedStringLiteral -Value $key
-            "$childIndent$keyLiteral = $( ConvertTo-PowerShellDataLiteral -Value $Value[$key] -IndentLevel ($IndentLevel + 1) )"
-        }
-
-        return
+        return Get-PowerShellDictionaryBlockItemList -Value $Value -ChildIndent $childIndent -IndentLevel $IndentLevel
     }
 
     foreach ($item in $Value) {
         "$childIndent$( ConvertTo-PowerShellDataLiteral -Value $item -IndentLevel ($IndentLevel + 1) )"
+    }
+}
+
+function Get-PowerShellDictionaryBlockItemList {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)]$Value, [Parameter(Mandatory)][string]$ChildIndent, [int]$IndentLevel = 0)
+
+    foreach ($key in (Get-PowerShellDataDictionaryKeyList -Dictionary $Value)) {
+        $keyLiteral = ConvertTo-PowerShellQuotedStringLiteral -Value $key
+        "$ChildIndent$keyLiteral = $( ConvertTo-PowerShellDataLiteral -Value $Value[$key] -IndentLevel ($IndentLevel + 1) )"
     }
 }
 

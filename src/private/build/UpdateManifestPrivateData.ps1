@@ -20,10 +20,7 @@ function Update-ManifestPrivateData {
 function Get-MergedManifestPrivateData {
     [CmdletBinding()]
     [OutputType([System.Collections.Specialized.OrderedDictionary])]
-    param(
-        [Parameter(Mandatory)]$Manifest,
-        [Parameter(Mandatory)][System.Collections.IDictionary]$PrivateData
-    )
+    param([Parameter(Mandatory)]$Manifest, [Parameter(Mandatory)][System.Collections.IDictionary]$PrivateData)
 
     $mergedPrivateData = [ordered]@{}
     $generatedPsData = Get-GeneratedManifestPsData -Manifest $Manifest
@@ -59,22 +56,18 @@ function Get-GeneratedManifestPsData {
 function Get-ManifestPsDataDictionary {
     [CmdletBinding()]
     [OutputType([System.Collections.Specialized.OrderedDictionary])]
-    param(
-        [AllowNull()]$PSData
-    )
+    param([AllowNull()]$PSData)
 
     if ($null -eq $PSData) {
         return $null
     }
 
+    $dictionary = [ordered]@{}
     if ($PSData -is [System.Collections.IDictionary]) {
-        return [ordered]@{} + $PSData
+        return $dictionary + $PSData
     }
 
-    $dictionary = [ordered]@{}
-    foreach ($property in $PSData.PSObject.Properties) {
-        $dictionary[$property.Name] = $property.Value
-    }
+    $PSData.PSObject.Properties | ForEach-Object {$dictionary[$_.Name] = $_.Value}
 
     return $dictionary
 }
@@ -98,24 +91,11 @@ function Get-ManifestContentWithUpdatedHashtableEntryValue {
 
 function Get-ManifestHashtableEntryAst {
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][string]$ManifestPath,
-        [Parameter(Mandatory)][string]$Name
-    )
+    param([Parameter(Mandatory)][string]$ManifestPath, [Parameter(Mandatory)][string]$Name)
 
-    $tokens = $null
-    $parseErrors = $null
-    $ast = [System.Management.Automation.Language.Parser]::ParseFile($ManifestPath, [ref]$tokens, [ref]$parseErrors)
-    if ($parseErrors.Count -gt 0) {
-        Stop-NovaOperation -Message "Failed to parse generated manifest before updating PrivateData: $ManifestPath" -ErrorId 'Nova.Dependency.ModuleManifestParsingFailed' -Category ParserError -TargetObject $ManifestPath
-    }
-
+    $ast = Get-ManifestScriptAst -ManifestPath $ManifestPath
     $topLevelHashtable = Get-TopLevelManifestHashtableAst -Ast $ast
-    $pair = @(
-        $topLevelHashtable.KeyValuePairs |
-            Where-Object {$_.Item1.SafeGetValue() -eq $Name} |
-            Select-Object -First 1
-    )[0]
+    $pair = @($topLevelHashtable.KeyValuePairs | Where-Object {$_.Item1.SafeGetValue() -eq $Name} | Select-Object -First 1)[0]
     if ($null -eq $pair) {
         Stop-NovaOperation -Message "Generated manifest is missing the top-level $Name entry: $ManifestPath" -ErrorId 'Nova.Dependency.ModuleManifestPrivateDataMissing' -Category InvalidData -TargetObject $ManifestPath
     }
@@ -123,21 +103,26 @@ function Get-ManifestHashtableEntryAst {
     return $pair
 }
 
+function Get-ManifestScriptAst {
+    [CmdletBinding()]
+    [OutputType([System.Management.Automation.Language.ScriptBlockAst])]
+    param([Parameter(Mandatory)][string]$ManifestPath)
+
+    $tokens = $parseErrors = $null
+    $ast = [System.Management.Automation.Language.Parser]::ParseFile($ManifestPath, [ref]$tokens, [ref]$parseErrors)
+    if ($parseErrors.Count -gt 0) {
+        Stop-NovaOperation -Message "Failed to parse generated manifest before updating PrivateData: $ManifestPath" -ErrorId 'Nova.Dependency.ModuleManifestParsingFailed' -Category ParserError -TargetObject $ManifestPath
+    }
+
+    return $ast
+}
+
 function Get-TopLevelManifestHashtableAst {
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][System.Management.Automation.Language.ScriptBlockAst]$Ast
-    )
+    param([Parameter(Mandatory)][System.Management.Automation.Language.ScriptBlockAst]$Ast)
 
-    $hashtableList = @(
-        $Ast.FindAll(
-            { param($node) $node -is [System.Management.Automation.Language.HashtableAst] },
-            $true
-        ) |
-            Sort-Object {
-                $_.Extent.EndOffset - $_.Extent.StartOffset
-            } -Descending
-    )
+    $isHashtable = {param($node) $node -is [System.Management.Automation.Language.HashtableAst]}
+    $hashtableList = @($Ast.FindAll($isHashtable, $true) | Sort-Object {$_.Extent.EndOffset - $_.Extent.StartOffset} -Descending)
     if ($hashtableList.Count -eq 0) {
         Stop-NovaOperation -Message 'Generated manifest does not contain a top-level hashtable.' -ErrorId 'Nova.Dependency.ModuleManifestParsingFailed' -Category InvalidData -TargetObject $Ast.Extent.File
     }
