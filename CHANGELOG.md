@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- The internal test workflow is split into focused helpers, with source-mirrored tests for the extracted files, making
+  progress handling and test maintenance easier to follow without changing the public workflow.
+
 ### Deprecated
 
 ### Removed
