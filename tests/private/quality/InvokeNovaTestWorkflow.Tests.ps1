@@ -1,6 +1,8 @@
 BeforeAll {
     $projectRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
-    . (Join-Path $projectRoot 'src/private/quality/InvokeNovaTestWorkflow.ps1')
+    foreach ($sourcePath in 'shared/GetNovaPropertyValue', 'quality/InvokeNovaTestWorkflow', 'quality/WriteNovaPesterExecutionOutput', 'quality/GetNovaPesterExecution', 'quality/GetNovaPesterHeartbeatInterval', 'quality/WaitNovaPesterExecution', 'quality/ReceiveNovaPesterExecutionResult', 'quality/CompleteNovaPesterExecution', 'quality/GetNovaTestWorkflowPesterProgressState', 'quality/WriteNovaTestWorkflowResult', 'quality/GetNovaCoverageTargetAssertionScriptBlock', 'quality/GetNovaTestResultCoveragePercent', 'quality/GetNovaConfiguredCoveragePercentTarget', 'quality/FormatNovaCoveragePercentValue', 'quality/GetNovaTestWorkflowCommandName') {
+        . (Join-Path $projectRoot "src/private/$sourcePath.ps1")
+    }
 
     . (Join-Path $PSScriptRoot 'InvokeNovaTestWorkflow.TestSupport.ps1')
 }
