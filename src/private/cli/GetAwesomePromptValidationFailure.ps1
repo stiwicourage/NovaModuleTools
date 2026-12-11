@@ -1,20 +1,9 @@
 function Get-AwesomePromptValidationFailure {
-    param(
-        [Parameter(Mandatory)][object]$Ask,
-        [AllowNull()]$Value
-    )
+    param([Parameter(Mandatory)][object]$Ask, [AllowNull()]$Value)
 
     $validation = Get-AwesomePromptValue -Ask $Ask -Name 'Validation'
-    if ($null -eq $validation) {
-        return $null
-    }
-
-    $validator = Get-AwesomePromptValue -Ask $validation -Name 'Test'
-    if ($null -eq $validator) {
-        return $null
-    }
-
-    if ([bool](& $validator $Value)) {
+    $validator = $null -eq $validation ? $null : (Get-AwesomePromptValue -Ask $validation -Name 'Test')
+    if ($null -eq $validator -or [bool](& $validator $Value)) {
         return $null
     }
 
@@ -25,4 +14,3 @@ function Get-AwesomePromptValidationFailure {
         TargetObject = $Value
     }
 }
-
