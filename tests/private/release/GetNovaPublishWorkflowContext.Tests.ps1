@@ -22,4 +22,23 @@ Describe 'Get-NovaPublishWorkflowContext' {
         $ctx.LocalRequested | Should -BeTrue
         $ctx.LocalPublishActivation | Should -Be 'activation'
     }
+
+    It 'carries workflow parameters and requested flags into the context' {
+        $params = @{Name = 'v'}
+        $ctx = Get-NovaPublishWorkflowContext -ProjectInfo ([pscustomobject]@{ProjectName='X'}) -PublishOption @{Repository='r'; SkipTests=$true; ContinuousIntegration=$true; OverrideWarning=$true} -WorkflowParams $params -WorkflowSettings @{WorkflowName='publish'}
+        $ctx.WorkflowParams.Name | Should -Be 'v'
+        $ctx.SkipTestsRequested | Should -BeTrue
+        $ctx.ContinuousIntegrationRequested | Should -BeTrue
+        $ctx.OverrideWarningRequested | Should -BeTrue
+    }
+}
+
+Describe 'Test-NovaWorkflowSettingEnabled' {
+    It 'returns <Expected> for settings <Settings>' -ForEach @(
+        @{ Settings = @{}; Expected = $false }
+        @{ Settings = @{Release = $false}; Expected = $false }
+        @{ Settings = @{Release = $true}; Expected = $true }
+    ) {
+        Test-NovaWorkflowSettingEnabled -WorkflowSettings $Settings -Name Release | Should -Be $Expected
+    }
 }
