@@ -15,6 +15,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Updating code-health rules in `.codescene/code-health-rules.json` no longer fails with a JSON parse error due to a
+  trailing comma in the last object of the `rules` array.
+
 ### Security
 
 ## [3.6.0] - 2026-12-09
