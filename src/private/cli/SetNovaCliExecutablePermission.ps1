@@ -4,11 +4,7 @@ function Set-NovaCliExecutablePermission {
         [Parameter(Mandatory)][string]$Path
     )
 
-    if ($IsWindows) {
-        return
-    }
-
-    if (-not $PSCmdlet.ShouldProcess($Path, 'Make nova launcher executable')) {
+    if ($IsWindows -or -not $PSCmdlet.ShouldProcess($Path, 'Make nova launcher executable')) {
         return
     }
 

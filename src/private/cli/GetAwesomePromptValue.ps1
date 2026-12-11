@@ -1,22 +1,10 @@
 function Get-AwesomePromptValue {
-    param(
-        [Parameter(Mandatory)][object]$Ask,
-        [Parameter(Mandatory)][string]$Name
-    )
+    param([Parameter(Mandatory)][object]$Ask, [Parameter(Mandatory)][string]$Name)
 
     if ($Ask -is [System.Collections.IDictionary]) {
-        if ( $Ask.Contains($Name)) {
-            return $Ask[$Name]
-        }
-
-        return $null
+        return $Ask.Contains($Name) ? $Ask[$Name] : $null
     }
 
     $property = $Ask.PSObject.Properties[$Name]
-    if ($null -eq $property) {
-        return $null
-    }
-
-    return $property.Value
+    return $null -eq $property ? $null : $property.Value
 }
-

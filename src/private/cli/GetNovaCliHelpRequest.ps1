@@ -55,19 +55,16 @@ function Get-NovaCliSubcommandHelpRequest {
         [AllowEmptyCollection()][string[]]$Arguments = @()
     )
 
-    if ($Arguments.Count -eq 0) {
+    $helpTokens = @($Arguments | Where-Object {Test-NovaCliHelpToken -Argument $_})
+    if ($helpTokens.Count -eq 0) {
         return $null
     }
 
-    if ($Arguments.Count -eq 1 -and (Test-NovaCliHelpToken -Argument $Arguments[0])) {
+    if ($Arguments.Count -eq 1) {
         return Get-NovaCliResolvedHelpRequest -Command $Command -View Short -TargetType Command
     }
 
-    if (@($Arguments | Where-Object {Test-NovaCliHelpToken -Argument $_}).Count -gt 0) {
-        Assert-NovaCliHelpUsageSupported -Tokens (@($Command) + $Arguments)
-    }
-
-    return $null
+    Assert-NovaCliHelpUsageSupported -Tokens (@($Command) + $Arguments)
 }
 
 function Get-NovaCliHelpRequest {
