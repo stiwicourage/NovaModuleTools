@@ -7,19 +7,26 @@ function Invoke-NovaVersionUpdateCiActivation {
         [switch]$WhatIfEnabled
     )
 
-    if (-not $ContinuousIntegration -or $WhatIfEnabled) {
-        return [pscustomobject]@{ShouldReturn = $false; Result = $null}
-    }
-
-    $ciActivatedCommand = Get-NovaVersionUpdateCiActivatedCommand -ProjectRoot $ProjectRoot
+    $ciActivatedCommand = Get-NovaVersionUpdateCiActivationCandidate -ProjectRoot $ProjectRoot -Enabled:($ContinuousIntegration -and -not $WhatIfEnabled)
     if ($null -eq $ciActivatedCommand) {
         return [pscustomobject]@{ShouldReturn = $false; Result = $null}
     }
 
-    return [pscustomobject]@{
-        ShouldReturn = $true
-        Result = & $ciActivatedCommand @Parameters
+    return [pscustomobject]@{ShouldReturn = $true; Result = & $ciActivatedCommand @Parameters}
+}
+
+function Get-NovaVersionUpdateCiActivationCandidate {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$ProjectRoot,
+        [switch]$Enabled
+    )
+
+    if (-not $Enabled) {
+        return $null
     }
+
+    return Get-NovaVersionUpdateCiActivatedCommand -ProjectRoot $ProjectRoot
 }
 
 function Write-NovaVersionUpdateResultOutput {
@@ -35,11 +42,7 @@ function Write-NovaVersionUpdateResultOutput {
 
     Write-Message (Get-NovaVersionUpdateResultStatusMessage -Result $Result) -color (Get-NovaVersionUpdateResultStatusColor -Result $Result)
 
-    foreach ($line in (Get-NovaVersionUpdateResultDetailText -Result $Result)) {
-        Write-Message $line
-    }
-
-    foreach ($line in (Get-NovaVersionUpdateResultNextStepText -Result $Result)) {
+    foreach ($line in @(Get-NovaVersionUpdateResultDetailText -Result $Result) + @(Get-NovaVersionUpdateResultNextStepText -Result $Result)) {
         Write-Message $line
     }
 }
@@ -91,22 +94,28 @@ function Get-NovaVersionUpdateResultDetailText {
         [Parameter(Mandatory)][object]$Result
     )
 
-    $lines = @()
-    $targetLine = Get-NovaVersionUpdateResultTargetLine -Result $Result
-    if (-not [string]::IsNullOrWhiteSpace($targetLine)) {
-        $lines += $targetLine
-    }
+    return @(
+        Get-NovaVersionUpdateResultTargetLine -Result $Result
+        "Previous version: $( Get-NovaVersionUpdateResultPropertyValue -Result $Result -Name 'PreviousVersion' )"
+        "New version: $( Get-NovaVersionUpdateResultPropertyValue -Result $Result -Name 'NewVersion' )"
+        Get-NovaVersionUpdateResultLabelText -Result $Result
+        Get-NovaVersionUpdateResultCommitCountLine -Result $Result
+    ) | Where-Object {-not [string]::IsNullOrWhiteSpace($_)}
+}
 
-    $lines += "Previous version: $( Get-NovaVersionUpdateResultPropertyValue -Result $Result -Name 'PreviousVersion' )"
-    $lines += "New version: $( Get-NovaVersionUpdateResultPropertyValue -Result $Result -Name 'NewVersion' )"
-    $lines += Get-NovaVersionUpdateResultLabelText -Result $Result
+function Get-NovaVersionUpdateResultCommitCountLine {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)][object]$Result
+    )
 
     $commitCount = Get-NovaVersionUpdateResultPropertyValue -Result $Result -Name 'CommitCount'
-    if ($null -ne $commitCount) {
-        $lines += "Commits considered: $commitCount"
+    if ($null -eq $commitCount) {
+        return $null
     }
 
-    return $lines
+    return "Commits considered: $commitCount"
 }
 
 function Get-NovaVersionUpdateResultTargetLine {
@@ -116,17 +125,15 @@ function Get-NovaVersionUpdateResultTargetLine {
         [Parameter(Mandatory)][object]$Result
     )
 
-    $projectFile = Get-NovaVersionUpdateResultPropertyValue -Result $Result -Name 'ProjectFile'
-    if (-not [string]::IsNullOrWhiteSpace($projectFile)) {
-        return "Version file: $projectFile"
+    $versionFile = @('ProjectFile', 'Target') |
+            ForEach-Object {Get-NovaVersionUpdateResultPropertyValue -Result $Result -Name $_} |
+            Where-Object {-not [string]::IsNullOrWhiteSpace($_)} |
+            Select-Object -First 1
+    if ($null -eq $versionFile) {
+        return $null
     }
 
-    $target = Get-NovaVersionUpdateResultPropertyValue -Result $Result -Name 'Target'
-    if (-not [string]::IsNullOrWhiteSpace($target)) {
-        return "Version file: $target"
-    }
-
-    return $null
+    return "Version file: $versionFile"
 }
 
 function Get-NovaVersionUpdateResultLabelText {
@@ -142,10 +149,7 @@ function Get-NovaVersionUpdateResultLabelText {
         return @("Release label: $effectiveLabel")
     }
 
-    return @(
-        "Detected release label: $detectedLabel"
-        "Applied release label: $effectiveLabel"
-    )
+    return @("Detected release label: $detectedLabel", "Applied release label: $effectiveLabel")
 }
 
 function Get-NovaVersionUpdateResultNextStepText {
@@ -155,24 +159,25 @@ function Get-NovaVersionUpdateResultNextStepText {
         [Parameter(Mandatory)][object]$Result
     )
 
+    return @('Next step:', (Get-NovaVersionUpdateResultNextStepCommand -Result $Result))
+}
+
+function Get-NovaVersionUpdateResultNextStepCommand {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)][object]$Result
+    )
+
     if ([bool](Get-NovaVersionUpdateResultPropertyValue -Result $Result -Name 'Cancelled')) {
-        return @(
-            'Next step:'
-            'Run Update-NovaModuleVersion again when you are ready to write the new version to project.json.'
-        )
+        return 'Run Update-NovaModuleVersion again when you are ready to write the new version to project.json.'
     }
 
     if ([bool](Get-NovaVersionUpdateResultPropertyValue -Result $Result -Name 'Previewed')) {
-        return @(
-            'Next step:'
-            'Run Update-NovaModuleVersion without -WhatIf when you are ready to apply the version change.'
-        )
+        return 'Run Update-NovaModuleVersion without -WhatIf when you are ready to apply the version change.'
     }
 
-    return @(
-        'Next step:'
-        'Invoke-NovaBuild'
-    )
+    return 'Invoke-NovaBuild'
 }
 
 function Get-NovaVersionUpdateResultPropertyValue {

@@ -46,6 +46,128 @@ function Invoke-NovaPublishWorkflowStep {
     & $Action
 }
 
+function Get-NovaPublishWorkflowProgressActivity {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param()
+
+    return 'Running Nova publish workflow'
+}
+
+function Test-NovaPublishWorkflowContinuousIntegrationRequested {
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$WorkflowContext
+    )
+
+    return ($WorkflowContext.PSObject.Properties.Name -contains 'ContinuousIntegrationRequested') -and $WorkflowContext.ContinuousIntegrationRequested
+}
+
+function Invoke-NovaPublishWorkflowValidationStep {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$WorkflowContext
+    )
+
+    $status = Get-NovaPublishWorkflowValidationStatus -WorkflowContext $WorkflowContext
+    Invoke-NovaPublishWorkflowStep -Activity (Get-NovaPublishWorkflowProgressActivity) -Status $status -PercentComplete 35 -Action {
+        Invoke-NovaBuildValidation -WorkflowContext $WorkflowContext
+    }
+}
+
+function Invoke-NovaPublishWorkflowPublishStep {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$WorkflowContext
+    )
+
+    $publishParams = $WorkflowContext.PublishParams
+    $whatIfEnabled = Test-NovaPublishWorkflowWhatIfEnabled -WorkflowContext $WorkflowContext
+    $status = Get-NovaPublishWorkflowPublishStatus -WorkflowContext $WorkflowContext -WhatIfEnabled:$whatIfEnabled
+    Invoke-NovaPublishWorkflowStep -Activity (Get-NovaPublishWorkflowProgressActivity) -Status $status -PercentComplete 75 -Action {
+        & $WorkflowContext.PublishInvocation.Action @publishParams
+    }
+}
+
+function Invoke-NovaPublishWorkflowLocalImportStep {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$WorkflowContext,
+        [Parameter(Mandatory)][pscustomobject]$ResolvedResult
+    )
+
+    $context = $WorkflowContext
+    $result = $ResolvedResult
+    Invoke-NovaPublishWorkflowStep -Activity (Get-NovaPublishWorkflowProgressActivity) -Status 'Importing the published local module' -PercentComplete 90 -Action {
+        $context.LocalPublishActivation.ManifestPath = Get-NovaPublishedLocalManifestPath -PublishInvocation $context.PublishInvocation
+        $result.LocalManifestPath = $context.LocalPublishActivation.ManifestPath
+        $null = & $context.LocalPublishActivation.ImportAction -ProjectName $context.PublishInvocation.Parameters.ProjectInfo.ProjectName -ManifestPath $context.LocalPublishActivation.ManifestPath
+    }
+    Write-Verbose "Module copy to local path complete and imported from $( $WorkflowContext.LocalPublishActivation.ManifestPath )"
+}
+
+function Invoke-NovaPublishWorkflowBuiltModuleRefreshStep {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$WorkflowContext
+    )
+
+    $projectInfo = $WorkflowContext.ProjectInfo
+    Invoke-NovaPublishWorkflowStep -Activity (Get-NovaPublishWorkflowProgressActivity) -Status 'Refreshing the current session with the built module' -PercentComplete 98 -Action {
+        $null = Import-NovaBuiltModuleForCi -ProjectInfo $projectInfo
+    }
+}
+
+function Invoke-NovaPublishWorkflowFollowUpPhase {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$WorkflowContext,
+        [Parameter(Mandatory)][pscustomobject]$State
+    )
+
+    if (Test-NovaPublishWorkflowShouldImportLocalModule -WorkflowContext $WorkflowContext -ShouldRun:$State.ShouldRun) {
+        Invoke-NovaPublishWorkflowLocalImportStep -WorkflowContext $WorkflowContext -ResolvedResult $State.ResolvedResult
+        $State.ImportedLocalModule = $true
+    }
+    if ($State.ShouldRun -and (Test-NovaPublishWorkflowContinuousIntegrationRequested -WorkflowContext $WorkflowContext)) {
+        Invoke-NovaPublishWorkflowBuiltModuleRefreshStep -WorkflowContext $WorkflowContext
+        $State.RestoredBuiltModule = $true
+    }
+}
+
+function Invoke-NovaPublishWorkflowSequence {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$WorkflowContext,
+        [Parameter(Mandatory)][pscustomobject]$State
+    )
+
+    try {
+        Invoke-NovaPublishWorkflowValidationStep -WorkflowContext $WorkflowContext
+        Invoke-NovaPublishWorkflowPublishStep -WorkflowContext $WorkflowContext
+        Invoke-NovaPublishWorkflowFollowUpPhase -WorkflowContext $WorkflowContext -State $State
+    } finally {
+        Write-Progress -Activity (Get-NovaPublishWorkflowProgressActivity) -Completed
+    }
+}
+
+function Get-NovaPublishWorkflowState {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$WorkflowContext,
+        [switch]$ShouldRun
+    )
+
+    $whatIfEnabled = Test-NovaPublishWorkflowWhatIfEnabled -WorkflowContext $WorkflowContext
+    return [pscustomobject]@{
+        ShouldRun = [bool]$ShouldRun
+        ResolvedResult = Get-NovaPublishWorkflowResolvedResult -WorkflowContext $WorkflowContext -WhatIfEnabled:$whatIfEnabled
+        ImportedLocalModule = $false
+        RestoredBuiltModule = $false
+    }
+}
+
 function Invoke-NovaPublishWorkflow {
     [CmdletBinding()]
     param(
@@ -53,47 +175,11 @@ function Invoke-NovaPublishWorkflow {
         [switch]$ShouldRun
     )
 
-    $publishParams = $WorkflowContext.PublishParams
-    $continuousIntegrationRequested = ($WorkflowContext.PSObject.Properties.Name -contains 'ContinuousIntegrationRequested') -and $WorkflowContext.ContinuousIntegrationRequested
-    $shouldImportPublishedLocalModule = Test-NovaPublishWorkflowShouldImportLocalModule -WorkflowContext $WorkflowContext -ShouldRun:$ShouldRun
-    $whatIfEnabled = Test-NovaPublishWorkflowWhatIfEnabled -WorkflowContext $WorkflowContext
-    $progressActivity = 'Running Nova publish workflow'
-    $importedLocalModule = $false
-    $restoredBuiltModule = $false
-    $resolvedResult = Get-NovaPublishWorkflowResolvedResult -WorkflowContext $WorkflowContext -WhatIfEnabled:$whatIfEnabled
+    $state = Get-NovaPublishWorkflowState -WorkflowContext $WorkflowContext -ShouldRun:$ShouldRun
     $messageWriter = (Get-Command -Name Write-Message -CommandType Function -ErrorAction Stop).ScriptBlock
     $resultWriter = (Get-Command -Name Write-NovaPublishWorkflowResolvedResult -CommandType Function -ErrorAction Stop).ScriptBlock
-
-    try {
-        Invoke-NovaPublishWorkflowStep -Activity $progressActivity -Status (Get-NovaPublishWorkflowValidationStatus -WorkflowContext $WorkflowContext) -PercentComplete 35 -Action {
-            Invoke-NovaBuildValidation -WorkflowContext $WorkflowContext
-        }
-
-        Invoke-NovaPublishWorkflowStep -Activity $progressActivity -Status (Get-NovaPublishWorkflowPublishStatus -WorkflowContext $WorkflowContext -WhatIfEnabled:$whatIfEnabled) -PercentComplete 75 -Action {
-            & $WorkflowContext.PublishInvocation.Action @publishParams
-        }
-
-        if ($shouldImportPublishedLocalModule) {
-            Invoke-NovaPublishWorkflowStep -Activity $progressActivity -Status 'Importing the published local module' -PercentComplete 90 -Action {
-                $WorkflowContext.LocalPublishActivation.ManifestPath = Get-NovaPublishedLocalManifestPath -PublishInvocation $WorkflowContext.PublishInvocation
-                $resolvedResult.LocalManifestPath = $WorkflowContext.LocalPublishActivation.ManifestPath
-                $null = & $WorkflowContext.LocalPublishActivation.ImportAction -ProjectName $WorkflowContext.PublishInvocation.Parameters.ProjectInfo.ProjectName -ManifestPath $WorkflowContext.LocalPublishActivation.ManifestPath
-            }
-            $importedLocalModule = $true
-            Write-Verbose "Module copy to local path complete and imported from $( $WorkflowContext.LocalPublishActivation.ManifestPath )"
-        }
-
-        if ($ShouldRun -and $continuousIntegrationRequested) {
-            Invoke-NovaPublishWorkflowStep -Activity $progressActivity -Status 'Refreshing the current session with the built module' -PercentComplete 98 -Action {
-                $null = Import-NovaBuiltModuleForCi -ProjectInfo $WorkflowContext.ProjectInfo
-            }
-            $restoredBuiltModule = $true
-        }
-    } finally {
-        Write-Progress -Activity $progressActivity -Completed
-    }
-
-    & $resultWriter -Result $resolvedResult -MessageWriter $messageWriter -ImportedLocalModule:$importedLocalModule -RestoredBuiltModule:$restoredBuiltModule
+    Invoke-NovaPublishWorkflowSequence -WorkflowContext $WorkflowContext -State $state
+    & $resultWriter -Result $state.ResolvedResult -MessageWriter $messageWriter -ImportedLocalModule:$state.ImportedLocalModule -RestoredBuiltModule:$state.RestoredBuiltModule
 }
 
 function Get-NovaPublishWorkflowValidationStatus {
@@ -110,6 +196,20 @@ function Get-NovaPublishWorkflowValidationStatus {
     return 'Building and testing publish output'
 }
 
+function Get-NovaPublishWorkflowTargetDescription {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$WorkflowContext
+    )
+
+    if ($WorkflowContext.PublishInvocation.IsLocal) {
+        return 'the local module path'
+    }
+
+    return "repository $( $WorkflowContext.PublishInvocation.Target )"
+}
+
 function Get-NovaPublishWorkflowPublishStatus {
     [CmdletBinding()]
     [OutputType([string])]
@@ -118,67 +218,12 @@ function Get-NovaPublishWorkflowPublishStatus {
         [switch]$WhatIfEnabled
     )
 
-    $targetDescription = if ($WorkflowContext.PublishInvocation.IsLocal) {
-        'the local module path'
-    } else {
-        "repository $( $WorkflowContext.PublishInvocation.Target )"
-    }
-
+    $targetDescription = Get-NovaPublishWorkflowTargetDescription -WorkflowContext $WorkflowContext
     if ($WhatIfEnabled) {
         return "Previewing publish to $targetDescription"
     }
 
     return "Publishing to $targetDescription"
-}
-
-function Get-NovaPublishWorkflowResolvedResult {
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][pscustomobject]$WorkflowContext,
-        [switch]$WhatIfEnabled
-    )
-
-    $localManifestPath = $null
-    if ($WorkflowContext.PSObject.Properties.Name -contains 'LocalPublishActivation') {
-        $localManifestPath = Get-NovaPublishWorkflowPropertyValue -InputObject $WorkflowContext.LocalPublishActivation -Name 'ManifestPath'
-    }
-
-    return [pscustomobject]@{
-        StatusMessage = Get-NovaPublishWorkflowStatusMessage -WorkflowContext $WorkflowContext -WhatIfEnabled:$WhatIfEnabled
-        PublishTarget = $WorkflowContext.PublishInvocation.Target
-        SkipTestsRequested = $WorkflowContext.SkipTestsRequested
-        LocalManifestPath = $localManifestPath
-        NextStepLines = @(Get-NovaPublishWorkflowNextStepLine -WorkflowContext $WorkflowContext -WhatIfEnabled:$WhatIfEnabled)
-    }
-}
-
-function Write-NovaPublishWorkflowResolvedResult {
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][pscustomobject]$Result,
-        [Parameter(Mandatory)][scriptblock]$MessageWriter,
-        [switch]$ImportedLocalModule,
-        [switch]$RestoredBuiltModule
-    )
-
-    & $MessageWriter $Result.StatusMessage -color Green
-    & $MessageWriter "Publish target: $( $Result.PublishTarget )"
-
-    if ($Result.SkipTestsRequested) {
-        & $MessageWriter 'Pre-publish tests were skipped for this run.'
-    }
-
-    if ($ImportedLocalModule -and -not [string]::IsNullOrWhiteSpace($Result.LocalManifestPath)) {
-        & $MessageWriter "The published local module is loaded from $( $Result.LocalManifestPath )."
-    }
-
-    if ($RestoredBuiltModule) {
-        & $MessageWriter 'The freshly built dist module is loaded again for later commands in this session.'
-    }
-
-    foreach ($line in $Result.NextStepLines) {
-        & $MessageWriter $line
-    }
 }
 
 function Get-NovaPublishWorkflowStatusMessage {
@@ -196,6 +241,25 @@ function Get-NovaPublishWorkflowStatusMessage {
     return "Published Nova module: $( $WorkflowContext.ProjectInfo.ProjectName )"
 }
 
+function Get-NovaPublishWorkflowNextStepCommand {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$WorkflowContext,
+        [switch]$WhatIfEnabled
+    )
+
+    if ($WhatIfEnabled) {
+        return 'Run Publish-NovaModule without -WhatIf when you are ready to publish the module.'
+    }
+
+    if ($WorkflowContext.PublishInvocation.IsLocal) {
+        return 'Get-NovaProjectInfo -Installed'
+    }
+
+    return "Find-Module $( $WorkflowContext.ProjectInfo.ProjectName ) -Repository $( $WorkflowContext.PublishInvocation.Target )"
+}
+
 function Get-NovaPublishWorkflowNextStepLine {
     [CmdletBinding()]
     [OutputType([object[]])]
@@ -204,48 +268,8 @@ function Get-NovaPublishWorkflowNextStepLine {
         [switch]$WhatIfEnabled
     )
 
-    if ($WhatIfEnabled) {
-        return @(
-            'Next step:'
-            'Run Publish-NovaModule without -WhatIf when you are ready to publish the module.'
-        )
-    }
-
-    if ($WorkflowContext.PublishInvocation.IsLocal) {
-        return @(
-            'Next step:'
-            'Get-NovaProjectInfo -Installed'
-        )
-    }
-
     return @(
         'Next step:'
-        "Find-Module $( $WorkflowContext.ProjectInfo.ProjectName ) -Repository $( $WorkflowContext.PublishInvocation.Target )"
+        Get-NovaPublishWorkflowNextStepCommand -WorkflowContext $WorkflowContext -WhatIfEnabled:$WhatIfEnabled
     )
-}
-
-function Get-NovaPublishWorkflowPropertyValue {
-    [CmdletBinding()]
-    param(
-        [AllowNull()][object]$InputObject,
-        [Parameter(Mandatory)][string]$Name
-    )
-
-    if ($null -eq $InputObject) {
-        return $null
-    }
-
-    if ($InputObject -is [System.Collections.IDictionary]) {
-        if ( $InputObject.Contains($Name)) {
-            return $InputObject[$Name]
-        }
-
-        return $null
-    }
-
-    if ($InputObject.PSObject.Properties.Name -contains $Name) {
-        return $InputObject.$Name
-    }
-
-    return $null
 }

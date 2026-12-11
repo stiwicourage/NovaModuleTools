@@ -83,7 +83,7 @@ Describe 'Get-NovaVersionUpdateWorkflowContextObject' {
     It 'composes a workflow context with the expected fields' {
         $info = [pscustomobject]@{ProjectJSON='/p/project.json'; Version='1.0.0'}
         $plan = [pscustomobject]@{NewVersion=[semver]'1.0.1'}
-        $ctx = Get-NovaVersionUpdateWorkflowContextObject -ProjectRoot '/p' -ProjectInfo $info -CommitMessages @('feat: a') -Label 'Minor' -EffectiveLabel 'Minor' -AdvisoryMessage '' -VersionUpdatePlan $plan
+        $ctx = Get-NovaVersionUpdateWorkflowContextObject -ContextInput @{ProjectRoot = '/p'; ProjectInfo = $info; CommitMessages = @('feat: a'); Label = 'Minor'; EffectiveLabel = 'Minor'; AdvisoryMessage = ''; VersionUpdatePlan = $plan}
         $ctx.ProjectRoot | Should -Be '/p'
         $ctx.CommitCount | Should -Be 1
         $ctx.Label | Should -Be 'Minor'

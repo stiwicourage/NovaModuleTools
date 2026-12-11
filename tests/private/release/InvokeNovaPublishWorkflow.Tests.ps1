@@ -1,6 +1,8 @@
 BeforeAll {
     $projectRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
     . (Join-Path $projectRoot 'src/private/release/InvokeNovaPublishWorkflow.ps1')
+    . (Join-Path $projectRoot 'src/private/release/WriteNovaPublishWorkflowResolvedResult.ps1')
+    . (Join-Path $projectRoot 'src/private/release/GetNovaPublishWorkflowResolvedResult.ps1')
     . (Join-Path $projectRoot 'src/private/release/GetNovaPublishedLocalManifestPath.ps1')
     . (Join-Path $PSScriptRoot 'InvokeNovaPublishWorkflow.TestSupport.ps1')
 }

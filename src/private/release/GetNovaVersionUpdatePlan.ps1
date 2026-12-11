@@ -9,16 +9,39 @@ function Get-NovaVersionUpdatePlan {
     )
 
     $projectInfo = Get-NovaVersionUpdateProjectInfo -ProjectInfo $ProjectInfo
-    $currentVersion = Get-NovaCurrentVersionForUpdatePlan -ProjectInfo $projectInfo
-    $versionPart = Get-NovaVersionPartForUpdatePlan -CurrentVersion $currentVersion -Label $Label -PreviewRelease:$PreviewRelease
-    $releaseType = Get-NovaVersionPreReleaseLabel -CurrentVersion $currentVersion -PreviewRelease:$PreviewRelease -StableRelease:$StableRelease
-    $newVersion = [semver]::new($versionPart.Major, $versionPart.Minor, $versionPart.Patch, $releaseType, $null)
+    return Get-NovaVersionUpdatePlanObject -ProjectInfo $projectInfo -Label $Label -PreviewRelease:$PreviewRelease -StableRelease:$StableRelease
+}
 
+function Get-NovaVersionUpdatePlanObject {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$ProjectInfo,
+        [Parameter(Mandatory)][string]$Label,
+        [switch]$PreviewRelease,
+        [switch]$StableRelease
+    )
+
+    $currentVersion = Get-NovaCurrentVersionForUpdatePlan -ProjectInfo $ProjectInfo
     return [pscustomobject]@{
-        ProjectFile = $projectInfo.ProjectJSON
+        ProjectFile = $ProjectInfo.ProjectJSON
         CurrentVersion = $currentVersion
-        NewVersion = $newVersion
+        NewVersion = Get-NovaNewVersionForUpdatePlan -CurrentVersion $currentVersion -Label $Label -PreviewRelease:$PreviewRelease -StableRelease:$StableRelease
     }
+}
+
+function Get-NovaNewVersionForUpdatePlan {
+    [CmdletBinding()]
+    [OutputType([semver])]
+    param(
+        [Parameter(Mandatory)][semver]$CurrentVersion,
+        [Parameter(Mandatory)][string]$Label,
+        [switch]$PreviewRelease,
+        [switch]$StableRelease
+    )
+
+    $versionPart = Get-NovaVersionPartForUpdatePlan -CurrentVersion $CurrentVersion -Label $Label -PreviewRelease:$PreviewRelease
+    $releaseType = Get-NovaVersionPreReleaseLabel -CurrentVersion $CurrentVersion -PreviewRelease:$PreviewRelease -StableRelease:$StableRelease
+    return [semver]::new($versionPart.Major, $versionPart.Minor, $versionPart.Patch, $releaseType, $null)
 }
 
 function Get-NovaVersionUpdateProjectInfo {
@@ -63,14 +86,23 @@ function Get-NovaVersionPartForUpdatePlan {
     }
 
     if ($PreviewRelease) {
-        if (-not [string]::IsNullOrWhiteSpace($CurrentVersion.PreReleaseLabel)) {
-            return Get-NovaVersionPartObject -CurrentVersion $CurrentVersion
-        }
-
-        return Get-NovaVersionPartForLabel -CurrentVersion $CurrentVersion -Label Patch
+        return Get-NovaPreviewVersionPartForUpdatePlan -CurrentVersion $CurrentVersion
     }
 
     return Get-NovaVersionPartForLabel -CurrentVersion $CurrentVersion -Label $Label
+}
+
+function Get-NovaPreviewVersionPartForUpdatePlan {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][semver]$CurrentVersion
+    )
+
+    if (-not [string]::IsNullOrWhiteSpace($CurrentVersion.PreReleaseLabel)) {
+        return Get-NovaVersionPartObject -CurrentVersion $CurrentVersion
+    }
+
+    return Get-NovaVersionPartForLabel -CurrentVersion $CurrentVersion -Label Patch
 }
 
 function Test-NovaVersionShouldPreserveInitialStableReleaseTarget {
@@ -81,13 +113,19 @@ function Test-NovaVersionShouldPreserveInitialStableReleaseTarget {
         [switch]$PreviewRelease
     )
 
-    if ($PreviewRelease) {
+    if ($PreviewRelease -or -not [string]::IsNullOrWhiteSpace($CurrentVersion.PreReleaseLabel)) {
         return $false
     }
 
-    if (-not [string]::IsNullOrWhiteSpace($CurrentVersion.PreReleaseLabel)) {
-        return $false
-    }
+    return Test-NovaVersionIsInitialStableRelease -CurrentVersion $CurrentVersion
+}
+
+function Test-NovaVersionIsInitialStableRelease {
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param(
+        [Parameter(Mandatory)][semver]$CurrentVersion
+    )
 
     return $CurrentVersion.Major -eq 1 -and $CurrentVersion.Minor -eq 0 -and $CurrentVersion.Patch -eq 0
 }

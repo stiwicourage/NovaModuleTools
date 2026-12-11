@@ -6,11 +6,7 @@ function Get-NovaReleaseNestedWorkflowParameterMap {
         [switch]$ContinuousIntegrationRequested
     )
 
-    $nestedWorkflowParams = @{}
-    foreach ($parameterName in $WorkflowParams.Keys) {
-        $nestedWorkflowParams[$parameterName] = $WorkflowParams[$parameterName]
-    }
-
+    $nestedWorkflowParams = $WorkflowParams.Clone()
     if ($ContinuousIntegrationRequested) {
         $nestedWorkflowParams.ContinuousIntegration = $true
     }
@@ -39,62 +35,210 @@ function Test-NovaReleaseWorkflowShouldRestoreBuiltModule {
     return $ContinuousIntegrationRequested -and -not ($WorkflowParams.ContainsKey('WhatIf') -and $WorkflowParams.WhatIf)
 }
 
+function Get-NovaReleaseWorkflowFlag {
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$WorkflowContext,
+        [Parameter(Mandatory)][string]$Name
+    )
+
+    return ($WorkflowContext.PSObject.Properties.Name -contains $Name) -and [bool]$WorkflowContext.$Name
+}
+
+function Get-NovaReleaseWorkflowParameterSet {
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$WorkflowContext,
+        [switch]$ContinuousIntegrationRequested
+    )
+
+    $workflowParams = $WorkflowContext.WorkflowParams
+    $ciParams = Get-NovaReleaseNestedWorkflowParameterMap -WorkflowParams $workflowParams -ContinuousIntegrationRequested:$ContinuousIntegrationRequested
+
+    return @{
+        CiParams = $ciParams
+        BuildParams = Get-NovaReleaseWorkflowStageParameterMap -WorkflowContext $WorkflowContext -WorkflowParams $ciParams
+        TestParams = Get-NovaReleaseWorkflowStageParameterMap -WorkflowContext $WorkflowContext -WorkflowParams $workflowParams
+    }
+}
+
+function Get-NovaReleaseWorkflowStageParameterMap {
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$WorkflowContext,
+        [Parameter(Mandatory)][hashtable]$WorkflowParams
+    )
+
+    $overrideWarning = Get-NovaReleaseWorkflowFlag -WorkflowContext $WorkflowContext -Name OverrideWarningRequested
+    return Get-NovaReleaseBuildWorkflowParameterMap -WorkflowParams $WorkflowParams -OverrideWarningRequested:$overrideWarning
+}
+
+function Get-NovaReleaseWorkflowPlan {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$WorkflowContext
+    )
+
+    $ci = Get-NovaReleaseWorkflowFlag -WorkflowContext $WorkflowContext -Name ContinuousIntegrationRequested
+    $plan = Get-NovaReleaseWorkflowParameterSet -WorkflowContext $WorkflowContext -ContinuousIntegrationRequested:$ci
+    $plan.SkipTestsRequested = Get-NovaReleaseWorkflowFlag -WorkflowContext $WorkflowContext -Name SkipTestsRequested
+    $plan.ShouldRestoreBuiltModule = Test-NovaReleaseWorkflowShouldRestoreBuiltModule -WorkflowParams $WorkflowContext.WorkflowParams -ContinuousIntegrationRequested:$ci
+    $plan.WhatIfEnabled = Test-NovaReleaseWorkflowWhatIfEnabled -WorkflowParams $WorkflowContext.WorkflowParams
+
+    return [pscustomobject]$plan
+}
+
+function Invoke-NovaReleaseTestStep {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$Plan,
+        [Parameter(Mandatory)][string]$Activity
+    )
+
+    $testParams = $Plan.TestParams
+    Invoke-NovaReleaseWorkflowStep -Activity $Activity -Status 'Running pre-release tests' -PercentComplete 35 -Action {
+        Invoke-NovaTest @testParams
+        Test-NovaBuild @testParams
+    }
+}
+
+function Invoke-NovaReleasePreparePhase {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$Plan,
+        [Parameter(Mandatory)][string]$Activity
+    )
+
+    $buildParams = $Plan.BuildParams
+    Invoke-NovaReleaseWorkflowStep -Activity $Activity -Status 'Building the current project state' -PercentComplete 15 -Action {
+        Invoke-NovaBuild @buildParams
+    }
+
+    if (-not $Plan.SkipTestsRequested) {
+        Invoke-NovaReleaseTestStep -Plan $Plan -Activity $Activity
+    }
+}
+
+function Invoke-NovaReleasePublishStep {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$WorkflowContext,
+        [Parameter(Mandatory)][pscustomobject]$Plan,
+        [Parameter(Mandatory)][string]$Activity
+    )
+
+    $publishParams = $WorkflowContext.PublishParams
+    $status = Get-NovaReleasePublishStepStatus -WorkflowContext $WorkflowContext -WhatIfEnabled:$Plan.WhatIfEnabled
+    Invoke-NovaReleaseWorkflowStep -Activity $Activity -Status $status -PercentComplete 90 -Action {
+        & $WorkflowContext.PublishInvocation.Action @publishParams
+    }
+}
+
+function Invoke-NovaReleasePublishPhase {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$WorkflowContext,
+        [Parameter(Mandatory)][pscustomobject]$Plan,
+        [Parameter(Mandatory)][string]$Activity
+    )
+
+    $buildParams = $Plan.BuildParams
+    Invoke-NovaReleaseWorkflowStep -Activity $Activity -Status 'Rebuilding release output' -PercentComplete 75 -Action {
+        Invoke-NovaBuild @buildParams
+    }
+
+    Invoke-NovaReleasePublishStep -WorkflowContext $WorkflowContext -Plan $Plan -Activity $Activity
+    Invoke-NovaReleaseRefreshStep -WorkflowContext $WorkflowContext -Plan $Plan -Activity $Activity
+}
+
+function Invoke-NovaReleaseRefreshStep {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$WorkflowContext,
+        [Parameter(Mandatory)][pscustomobject]$Plan,
+        [Parameter(Mandatory)][string]$Activity
+    )
+
+    if (-not $Plan.ShouldRestoreBuiltModule) {
+        return
+    }
+
+    $projectInfo = $WorkflowContext.ProjectInfo
+    Invoke-NovaReleaseWorkflowStep -Activity $Activity -Status 'Refreshing the current session with the built module' -PercentComplete 98 -Action {
+        $null = Import-NovaBuiltModuleForCi -ProjectInfo $projectInfo
+    }
+}
+
+function Invoke-NovaReleaseVersionStep {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$Plan,
+        [Parameter(Mandatory)][string]$Activity
+    )
+
+    $ciParams = $Plan.CiParams
+    $status = Get-NovaReleaseVersionStepStatus -WhatIfEnabled:$Plan.WhatIfEnabled
+    Invoke-NovaReleaseWorkflowStep -Activity $Activity -Status $status -PercentComplete 55 -Action {
+        Update-NovaModuleVersion @ciParams
+    }
+}
+
+function Invoke-NovaReleaseMainPhase {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$WorkflowContext,
+        [Parameter(Mandatory)][pscustomobject]$Plan,
+        [Parameter(Mandatory)][string]$Activity
+    )
+
+    Invoke-NovaReleasePreparePhase -Plan $Plan -Activity $Activity
+    $versionResult = Invoke-NovaReleaseVersionStep -Plan $Plan -Activity $Activity
+    Invoke-NovaReleasePublishPhase -WorkflowContext $WorkflowContext -Plan $Plan -Activity $Activity
+    return $versionResult
+}
+
+function Invoke-NovaReleaseSequence {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$WorkflowContext,
+        [Parameter(Mandatory)][pscustomobject]$Plan,
+        [Parameter(Mandatory)][string]$Activity
+    )
+
+    try {
+        return Invoke-NovaReleaseMainPhase -WorkflowContext $WorkflowContext -Plan $Plan -Activity $Activity
+    } finally {
+        Write-Progress -Activity $Activity -Completed
+    }
+}
+
+function Get-NovaReleaseWorkflowFunctionScript {
+    [CmdletBinding()]
+    [OutputType([scriptblock])]
+    param(
+        [Parameter(Mandatory)][string]$Name
+    )
+
+    return (Get-Command -Name $Name -CommandType Function -ErrorAction Stop).ScriptBlock
+}
+
 function Invoke-NovaReleaseWorkflow {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][pscustomobject]$WorkflowContext
     )
 
-    $continuousIntegrationRequested = ($WorkflowContext.PSObject.Properties.Name -contains 'ContinuousIntegrationRequested') -and $WorkflowContext.ContinuousIntegrationRequested
-    $skipTestsRequested = ($WorkflowContext.PSObject.Properties.Name -contains 'SkipTestsRequested') -and $WorkflowContext.SkipTestsRequested
-    $overrideWarningRequested = ($WorkflowContext.PSObject.Properties.Name -contains 'OverrideWarningRequested') -and $WorkflowContext.OverrideWarningRequested
-    $workflowParams = $WorkflowContext.WorkflowParams
-    $ciWorkflowParams = Get-NovaReleaseNestedWorkflowParameterMap -WorkflowParams $workflowParams -ContinuousIntegrationRequested:$continuousIntegrationRequested
-    $buildWorkflowParams = Get-NovaReleaseBuildWorkflowParameterMap -WorkflowParams $ciWorkflowParams -OverrideWarningRequested:$overrideWarningRequested
-    $testWorkflowParams = Get-NovaReleaseBuildWorkflowParameterMap -WorkflowParams $workflowParams -OverrideWarningRequested:$overrideWarningRequested
-    $shouldRestoreBuiltModule = Test-NovaReleaseWorkflowShouldRestoreBuiltModule -WorkflowParams $workflowParams -ContinuousIntegrationRequested:$continuousIntegrationRequested
-    $publishParams = $WorkflowContext.PublishParams
-    $whatIfEnabled = Test-NovaReleaseWorkflowWhatIfEnabled -WorkflowParams $workflowParams
+    $plan = Get-NovaReleaseWorkflowPlan -WorkflowContext $WorkflowContext
     $progressActivity = 'Running Nova release workflow'
-    $versionResult = $null
-    $resolvedResult = Get-NovaReleaseWorkflowResolvedResult -WorkflowContext $WorkflowContext -WhatIfEnabled:$whatIfEnabled
-    $messageWriter = (Get-Command -Name Write-Message -CommandType Function -ErrorAction Stop).ScriptBlock
-    $resultWriter = (Get-Command -Name Write-NovaReleaseWorkflowResolvedResult -CommandType Function -ErrorAction Stop).ScriptBlock
+    $resolvedResult = Get-NovaReleaseWorkflowResolvedResult -WorkflowContext $WorkflowContext -WhatIfEnabled:$plan.WhatIfEnabled
+    $messageWriter = Get-NovaReleaseWorkflowFunctionScript -Name Write-Message
+    $resultWriter = Get-NovaReleaseWorkflowFunctionScript -Name Write-NovaReleaseWorkflowResolvedResult
 
-    try {
-        Invoke-NovaReleaseWorkflowStep -Activity $progressActivity -Status 'Building the current project state' -PercentComplete 15 -Action {
-            Invoke-NovaBuild @buildWorkflowParams
-        }
-
-        if (-not $skipTestsRequested) {
-            Invoke-NovaReleaseWorkflowStep -Activity $progressActivity -Status 'Running pre-release tests' -PercentComplete 35 -Action {
-                Invoke-NovaTest @testWorkflowParams
-                Test-NovaBuild @testWorkflowParams
-            }
-        }
-
-        $versionResult = Invoke-NovaReleaseWorkflowStep -Activity $progressActivity -Status (Get-NovaReleaseVersionStepStatus -WhatIfEnabled:$whatIfEnabled) -PercentComplete 55 -Action {
-            Update-NovaModuleVersion @ciWorkflowParams
-        }
-
-        Invoke-NovaReleaseWorkflowStep -Activity $progressActivity -Status 'Rebuilding release output' -PercentComplete 75 -Action {
-            Invoke-NovaBuild @buildWorkflowParams
-        }
-
-        Invoke-NovaReleaseWorkflowStep -Activity $progressActivity -Status (Get-NovaReleasePublishStepStatus -WorkflowContext $WorkflowContext -WhatIfEnabled:$whatIfEnabled) -PercentComplete 90 -Action {
-            & $WorkflowContext.PublishInvocation.Action @publishParams
-        }
-
-        if ($shouldRestoreBuiltModule) {
-            Invoke-NovaReleaseWorkflowStep -Activity $progressActivity -Status 'Refreshing the current session with the built module' -PercentComplete 98 -Action {
-                $null = Import-NovaBuiltModuleForCi -ProjectInfo $WorkflowContext.ProjectInfo
-            }
-        }
-    } finally {
-        Write-Progress -Activity $progressActivity -Completed
-    }
-
-    & $resultWriter -Result $resolvedResult -MessageWriter $messageWriter -VersionResult $versionResult -ShouldRestoreBuiltModule:$shouldRestoreBuiltModule
+    $versionResult = Invoke-NovaReleaseSequence -WorkflowContext $WorkflowContext -Plan $plan -Activity $progressActivity
+    & $resultWriter -Result $resolvedResult -MessageWriter $messageWriter -VersionResult $versionResult -ShouldRestoreBuiltModule:$plan.ShouldRestoreBuiltModule
     return $versionResult
 }
 
@@ -149,75 +293,8 @@ function Get-NovaReleasePublishStepStatus {
         "repository $( $WorkflowContext.PublishInvocation.Target )"
     }
 
-    if ($WhatIfEnabled) {
-        return "Previewing publish to $targetDescription"
-    }
-
-    return "Publishing release to $targetDescription"
-}
-
-function Get-NovaReleaseWorkflowResolvedResult {
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][pscustomobject]$WorkflowContext,
-        [switch]$WhatIfEnabled
-    )
-
-    return [pscustomobject]@{
-        ProjectInfo = $WorkflowContext.ProjectInfo
-        PublishTarget = $WorkflowContext.PublishInvocation.Target
-        SkipTestsRequested = ($WorkflowContext.PSObject.Properties.Name -contains 'SkipTestsRequested') -and $WorkflowContext.SkipTestsRequested
-        NextStepLines = @(Get-NovaReleaseWorkflowNextStepLine -WorkflowContext $WorkflowContext -WhatIfEnabled:$WhatIfEnabled)
-        WhatIfEnabled = [bool]$WhatIfEnabled
-    }
-}
-
-function Write-NovaReleaseWorkflowResolvedResult {
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][pscustomobject]$Result,
-        [Parameter(Mandatory)][scriptblock]$MessageWriter,
-        [AllowNull()][object]$VersionResult,
-        [switch]$ShouldRestoreBuiltModule
-    )
-
-    $resolvedVersion = Get-NovaReleaseWorkflowResultVersion -VersionResult $VersionResult
-    $statusMessage = Get-NovaReleaseWorkflowStatusMessage -ProjectInfo $Result.ProjectInfo -Version $resolvedVersion -WhatIfEnabled:$Result.WhatIfEnabled
-    & $MessageWriter $statusMessage -color Green
-    & $MessageWriter "Publish target: $( $Result.PublishTarget )"
-
-    if ($Result.SkipTestsRequested) {
-        & $MessageWriter 'Pre-release tests were skipped for this run.'
-    }
-
-    if ($ShouldRestoreBuiltModule) {
-        & $MessageWriter 'The freshly built dist module is loaded again for later commands in this session.'
-    }
-
-    foreach ($line in $Result.NextStepLines) {
-        & $MessageWriter $line
-    }
-}
-
-function Get-NovaReleaseWorkflowResultVersion {
-    [CmdletBinding()]
-    param(
-        [AllowNull()][object]$VersionResult
-    )
-
-    if ($null -eq $VersionResult) {
-        return $null
-    }
-
-    if ($VersionResult.PSObject.Properties.Name -contains 'NewVersion') {
-        return $VersionResult.NewVersion
-    }
-
-    if ($VersionResult.PSObject.Properties.Name -contains 'Version') {
-        return $VersionResult.Version
-    }
-
-    return $null
+    $verb = if ($WhatIfEnabled) { 'Previewing publish to' } else { 'Publishing release to' }
+    return "$verb $targetDescription"
 }
 
 function Get-NovaReleaseWorkflowStatusMessage {
@@ -229,19 +306,12 @@ function Get-NovaReleaseWorkflowStatusMessage {
         [switch]$WhatIfEnabled
     )
 
-    if ($WhatIfEnabled) {
-        if ([string]::IsNullOrWhiteSpace($Version)) {
-            return "Release plan ready for $( $ProjectInfo.ProjectName )"
-        }
-
-        return "Release plan ready for $( $ProjectInfo.ProjectName ) -> $Version"
-    }
-
+    $prefix, $separator = if ($WhatIfEnabled) { 'Release plan ready for', ' -> ' } else { 'Released Nova module:', ' ' }
     if ([string]::IsNullOrWhiteSpace($Version)) {
-        return "Released Nova module: $( $ProjectInfo.ProjectName )"
+        return "$prefix $( $ProjectInfo.ProjectName )"
     }
 
-    return "Released Nova module: $( $ProjectInfo.ProjectName ) $Version"
+    return "$prefix $( $ProjectInfo.ProjectName )$separator$Version"
 }
 
 function Get-NovaReleaseWorkflowNextStepLine {
@@ -253,21 +323,9 @@ function Get-NovaReleaseWorkflowNextStepLine {
     )
 
     if ($WhatIfEnabled) {
-        return @(
-            'Next step:'
-            'Run Invoke-NovaRelease without -WhatIf when you are ready to apply the release.'
-        )
+        return @('Next step:', 'Run Invoke-NovaRelease without -WhatIf when you are ready to apply the release.')
     }
 
-    if ($WorkflowContext.PublishInvocation.IsLocal) {
-        return @(
-            'Next step:'
-            'Get-NovaProjectInfo -Installed'
-        )
-    }
-
-    return @(
-        'Next step:'
-        'Get-NovaProjectInfo -Version'
-    )
+    $flag = if ($WorkflowContext.PublishInvocation.IsLocal) { '-Installed' } else { '-Version' }
+    return @('Next step:', "Get-NovaProjectInfo $flag")
 }

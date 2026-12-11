@@ -1,6 +1,8 @@
 BeforeAll {
     $projectRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
     . (Join-Path $projectRoot 'src/private/release/InvokeNovaReleaseWorkflow.ps1')
+    . (Join-Path $projectRoot 'src/private/release/WriteNovaReleaseWorkflowResolvedResult.ps1')
+    . (Join-Path $projectRoot 'src/private/release/GetNovaReleaseWorkflowResolvedResult.ps1')
     . (Join-Path $PSScriptRoot 'InvokeNovaReleaseWorkflow.TestSupport.ps1')
 }
 
@@ -66,6 +68,8 @@ Describe 'Test-NovaReleaseWorkflowShouldRestoreBuiltModule' {
 Describe 'Invoke-NovaReleaseWorkflow' {
     BeforeEach {
         . (Join-Path $projectRoot 'src/private/release/InvokeNovaReleaseWorkflow.ps1')
+        . (Join-Path $projectRoot 'src/private/release/WriteNovaReleaseWorkflowResolvedResult.ps1')
+        . (Join-Path $projectRoot 'src/private/release/GetNovaReleaseWorkflowResolvedResult.ps1')
         $script:buildCalls = 0
         $script:unitTestCalls = 0
         $script:integrationTestCalls = 0
