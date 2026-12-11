@@ -7,23 +7,10 @@ function Get-NovaPublishWorkflowOperation {
         [switch]$SkipTestsRequested
     )
 
-    $validationText = if ($SkipTestsRequested) {
-        'build and publish'
-    } else {
-        'build, test, and publish'
-    }
-
-    $workflowText = if ($Release) {
-        "Run Nova release workflow ($validationText)"
-    } else {
-        "Build, $( $SkipTestsRequested ? 'skip tests, and publish' : 'test, and publish' ) Nova module"
-    }
-
-    $destinationText = if ($IsLocal) {
-        'local directory'
-    } else {
-        'repository'
-    }
+    $validationText = $SkipTestsRequested ? 'build and publish' : 'build, test, and publish'
+    $publishText = $SkipTestsRequested ? 'skip tests, and publish' : 'test, and publish'
+    $workflowText = $Release ? "Run Nova release workflow ($validationText)" : "Build, $publishText Nova module"
+    $destinationText = $IsLocal ? 'local directory' : 'repository'
 
     return "$workflowText to $destinationText"
 }
