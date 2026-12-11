@@ -46,3 +46,15 @@ Describe 'Get-NovaPesterRunPath' {
         Get-NovaPesterRunPath -ProjectInfo $info -IncludePattern '*.Tests.ps1' -ExcludePattern '*.Integration.Tests.ps1' | Should -Be @($unitPath)
     }
 }
+
+Describe 'Test-NovaPesterExcludedTestPath' {
+    It 'matches the file name or the full path case-insensitively' {
+        Test-NovaPesterExcludedTestPath -TestPath '/tests/Alpha.INTEGRATION.Tests.ps1' -ExcludePattern '*.integration.tests.ps1' | Should -BeTrue
+        Test-NovaPesterExcludedTestPath -TestPath '/tests/slow/Alpha.Tests.ps1' -ExcludePattern '*/slow/*' | Should -BeTrue
+    }
+
+    It 'does not exclude anything when no pattern matches or no pattern is given' {
+        Test-NovaPesterExcludedTestPath -TestPath '/tests/Alpha.Tests.ps1' -ExcludePattern '*.Integration.Tests.ps1' | Should -BeFalse
+        Test-NovaPesterExcludedTestPath -TestPath '/tests/Alpha.Tests.ps1' -ExcludePattern @() | Should -BeFalse
+    }
+}
