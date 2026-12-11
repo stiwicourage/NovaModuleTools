@@ -1,6 +1,16 @@
 BeforeAll {
     $projectRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
-    . (Join-Path $projectRoot 'src/private/quality/GetNovaTestWorkflowContext.ps1')
+    $qualitySourceFile = @(
+        'GetNovaTestWorkflowContext.ps1', 'GetNovaTestWorkflowOperation.ps1', 'AssertNovaPesterAvailable.ps1'
+        'GetNovaSupportedPesterModuleSpecification.ps1', 'GetNovaPesterVersionRangeText.ps1', 'GetNovaPesterModuleRequirement.ps1'
+        'GetNovaPesterSettingValue.ps1', 'GetNovaTestOptionValue.ps1', 'GetNovaDiscoveredTestPathState.ps1'
+        'GetNovaTestWorkflowProfile.ps1', 'GetNovaTestWorkflowPesterConfiguration.ps1', 'GetNovaEnabledPesterCodeCoverageSetting.ps1'
+        'GetNovaPesterCoverageConfigurationState.ps1', 'GetNovaResolvedPesterCoveragePath.ps1'
+        'ResolveNovaPesterProjectPath.ps1', 'GetNovaPesterPathOptionValue.ps1'
+    )
+    foreach ($fileName in $qualitySourceFile) {
+        . (Join-Path $projectRoot "src/private/quality/$fileName")
+    }
 
     . (Join-Path $PSScriptRoot 'GetNovaTestWorkflowContext.TestSupport.ps1')
 }
