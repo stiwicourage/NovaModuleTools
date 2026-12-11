@@ -13,6 +13,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   source-mirrored tests for the extracted result helpers, to improve maintainability; behavior is unchanged.
 - The internal version-bump, publish-invocation and git-initialization helpers are split into smaller single-purpose
   functions to improve maintainability; behavior is unchanged.
+- The internal module publish, release-request and commit-set versioning helpers are split into smaller
+  single-purpose functions to improve maintainability; behavior is unchanged.
 - The internal test workflow is split into focused helpers, with source-mirrored tests for the extracted files, making
   progress handling and test maintenance easier to follow without changing the public workflow.
 - The internal test workflow context builder is split into small single-purpose helpers, improving maintainability

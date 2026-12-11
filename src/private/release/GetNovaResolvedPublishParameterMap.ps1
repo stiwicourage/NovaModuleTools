@@ -6,11 +6,7 @@ function Get-NovaResolvedPublishParameterMap {
         [hashtable]$WorkflowParams = @{}
     )
 
-    $publishParams = @{}
-    foreach ($parameterName in $PublishInvocation.Parameters.Keys) {
-        $publishParams[$parameterName] = $PublishInvocation.Parameters[$parameterName]
-    }
-
+    $publishParams = $PublishInvocation.Parameters.Clone()
     foreach ($parameterName in $WorkflowParams.Keys) {
         $publishParams[$parameterName] = $WorkflowParams[$parameterName]
     }

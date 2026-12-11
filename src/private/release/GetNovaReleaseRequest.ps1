@@ -44,13 +44,34 @@ function Get-NovaReleaseRequest {
         [Parameter(Mandatory)][string]$ParameterSetName
     )
 
-    return [pscustomobject]@{
-        ParameterSetName = $ParameterSetName
+    $request = [ordered]@{ParameterSetName = $ParameterSetName} + (Get-NovaReleaseRequestValueMap -BoundParameters $BoundParameters) + (Get-NovaReleaseRequestSwitchMap -BoundParameters $BoundParameters)
+    return [pscustomobject]$request
+}
+
+function Get-NovaReleaseRequestValueMap {
+    [CmdletBinding()]
+    [OutputType([System.Collections.Specialized.OrderedDictionary])]
+    param(
+        [Parameter(Mandatory)][hashtable]$BoundParameters
+    )
+
+    return [ordered]@{
         PublishOption = Get-NovaReleaseBoundValueOrDefault -BoundParameters $BoundParameters -Name 'PublishOption' -DefaultValue @{}
-        LocalRequested = Test-NovaReleaseBoundSwitch -BoundParameters $BoundParameters -Name 'Local'
         Repository = Get-NovaReleaseBoundValueOrDefault -BoundParameters $BoundParameters -Name 'Repository'
         ModuleDirectoryPath = Get-NovaReleaseBoundValueOrDefault -BoundParameters $BoundParameters -Name 'ModuleDirectoryPath'
         ApiKey = Get-NovaReleaseBoundValueOrDefault -BoundParameters $BoundParameters -Name 'ApiKey'
+    }
+}
+
+function Get-NovaReleaseRequestSwitchMap {
+    [CmdletBinding()]
+    [OutputType([System.Collections.Specialized.OrderedDictionary])]
+    param(
+        [Parameter(Mandatory)][hashtable]$BoundParameters
+    )
+
+    return [ordered]@{
+        LocalRequested = Test-NovaReleaseBoundSwitch -BoundParameters $BoundParameters -Name 'Local'
         SkipTestsRequested = Test-NovaReleaseBoundSwitch -BoundParameters $BoundParameters -Name 'SkipTests'
         ContinuousIntegrationRequested = Test-NovaReleaseBoundSwitch -BoundParameters $BoundParameters -Name 'ContinuousIntegration'
         OverrideWarningRequested = Test-NovaReleaseBoundSwitch -BoundParameters $BoundParameters -Name 'OverrideWarning'
