@@ -17,6 +17,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   single-purpose functions to improve maintainability; behavior is unchanged.
 - The internal Pester execution configuration, run-path, test-result report and duplicate-function-name validation
   helpers are split into smaller single-purpose functions to improve maintainability; behavior is unchanged.
+- The internal CLI argument routing, confirmation, option parsing, help formatting, invocation context and command
+  routing helpers are split into smaller table-driven functions to improve maintainability; behavior is unchanged.
 - The internal test workflow is split into focused helpers, with source-mirrored tests for the extracted files, making
   progress handling and test maintenance easier to follow without changing the public workflow.
 - The internal test workflow context builder is split into small single-purpose helpers, improving maintainability

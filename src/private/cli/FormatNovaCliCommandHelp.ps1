@@ -78,50 +78,27 @@ function Get-NovaCliShortOptionText {
 function Get-NovaCliLongOptionText {
     [CmdletBinding()]
     [OutputType([string])]
-    param(
-        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Options
-    )
+    param([Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Options)
 
     if ($Options.Count -eq 0) {
         return '  (none)'
     }
 
-    $lines = [System.Collections.Generic.List[string]]::new()
-    foreach ($option in $Options) {
-        foreach ($line in (Format-NovaCliLongOptionBlock -Option $option)) {
-            $lines.Add($line)
-        }
-
-        $lines.Add('')
-    }
-
-    if ($lines.Count -gt 0) {
-        $lines.RemoveAt($lines.Count - 1)
-    }
-
-    return $lines.ToArray()
+    $blocks = $Options | ForEach-Object {(Format-NovaCliLongOptionBlock -Option $_) -join [Environment]::NewLine}
+    return ($blocks -join ([Environment]::NewLine * 2)) -split [Environment]::NewLine
 }
 
 function Get-NovaCliExampleText {
     [CmdletBinding()]
     [OutputType([string])]
-    param(
-        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Examples
-    )
+    param([Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Examples)
 
     if ($Examples.Count -eq 0) {
         return '  (none)'
     }
 
-    $lines = [System.Collections.Generic.List[string]]::new()
-    foreach ($example in $Examples) {
-        $lines.Add("  $( $example.Command )")
-        $lines.Add("      $( $example.Description )")
-        $lines.Add('')
-    }
-
-    $lines.RemoveAt($lines.Count - 1)
-    return $lines.ToArray()
+    $blocks = $Examples | ForEach-Object {"  $( $_.Command )" + [Environment]::NewLine + "      $( $_.Description )"}
+    return ($blocks -join ([Environment]::NewLine * 2)) -split [Environment]::NewLine
 }
 
 function Format-NovaCliShortCommandHelp {
@@ -141,13 +118,12 @@ function Format-NovaCliShortCommandHelp {
     return Get-NovaCliHelpText -Lines $lines
 }
 
-function Format-NovaCliLongCommandHelp {
+function Get-NovaCliLongHelpHeadingLine {
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][hashtable]$Definition
-    )
+    [OutputType([object[]])]
+    param([Parameter(Mandatory)][hashtable]$Definition)
 
-    $lines = @(
+    return @(
         'NAME'
         "  nova $( $Definition.Command ) - $( $Definition.Summary )"
         ''
@@ -155,13 +131,17 @@ function Format-NovaCliLongCommandHelp {
         "  $( $Definition.Usage )"
         ''
         'DESCRIPTION'
-    ) + @($Definition.Description | ForEach-Object {"  $_"}) + @(
-        ''
-        'OPTIONS'
-    ) + (Get-NovaCliLongOptionText -Options $Definition.Options) + @(
-        ''
-        'EXAMPLES'
-    ) + (Get-NovaCliExampleText -Examples $Definition.Examples)
+    ) + @($Definition.Description | ForEach-Object {"  $_"})
+}
+
+function Format-NovaCliLongCommandHelp {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][hashtable]$Definition)
+
+    $lines = @(Get-NovaCliLongHelpHeadingLine -Definition $Definition) + @('', 'OPTIONS')
+    $lines += Get-NovaCliLongOptionText -Options $Definition.Options
+    $lines += @('', 'EXAMPLES')
+    $lines += Get-NovaCliExampleText -Examples $Definition.Examples
 
     return Get-NovaCliHelpText -Lines $lines
 }
