@@ -17,24 +17,19 @@ function Get-NovaGitIgnoreManagedLineList {
 function Get-NovaGitIgnoreLineList {
     [CmdletBinding()]
     [OutputType([object[]])]
-    param(
-        [AllowEmptyString()][string]$Content
-    )
+    param([AllowEmptyString()][string]$Content)
 
     if ( [string]::IsNullOrEmpty($Content)) {
         return @()
     }
 
-    $lineList = [System.Collections.Generic.List[string]]::new()
-    foreach ($line in [regex]::Split($Content, '\r?\n')) {
-        $lineList.Add($line)
+    $lineList = [regex]::Split($Content, '\r?\n')
+    $lastIndex = $lineList.Count - 1
+    while ($lastIndex -ge 0 -and $lineList[$lastIndex] -eq '') {
+        $lastIndex--
     }
 
-    while ($lineList.Count -gt 0 -and $lineList[$lineList.Count - 1] -eq '') {
-        $lineList.RemoveAt($lineList.Count - 1)
-    }
-
-    return @($lineList)
+    return @($lineList | Select-Object -First ($lastIndex + 1))
 }
 
 function ConvertTo-NovaGitIgnoreContent {
@@ -54,51 +49,40 @@ function ConvertTo-NovaGitIgnoreContent {
 function Get-NovaGitIgnoreLineListToAppend {
     [CmdletBinding()]
     [OutputType([object[]])]
-    param(
-        [Parameter(Mandatory)][string[]]$ExistingLineList
-    )
+    param([Parameter(Mandatory)][string[]]$ExistingLineList)
 
     $managedLineList = Get-NovaGitIgnoreManagedLineList
     $commentLine = $managedLineList[0]
-    $managedArtifactLineList = @($managedLineList[1..($managedLineList.Count - 1)])
-    $missingArtifactLineList = @($managedArtifactLineList | Where-Object {$ExistingLineList -notcontains $_})
-    if ($missingArtifactLineList.Count -eq 0) {
-        return @()
-    }
-
-    if ($ExistingLineList -contains $commentLine) {
-        return $missingArtifactLineList
-    }
-
-    return @($commentLine) + $missingArtifactLineList
+    $missingArtifactLineList = @($managedLineList | Select-Object -Skip 1 | Where-Object {$ExistingLineList -notcontains $_})
+    $commentLineList = ($missingArtifactLineList.Count -eq 0 -or $ExistingLineList -contains $commentLine) ? @() : @($commentLine)
+    return @($commentLineList + $missingArtifactLineList)
 }
 
 function Get-NovaGitIgnoreUpdatedContent {
     [CmdletBinding()]
-    param(
-        [AllowEmptyString()][string]$ExistingContent
-    )
+    param([AllowEmptyString()][string]$ExistingContent)
 
-    $existingLineList = Get-NovaGitIgnoreLineList -Content $ExistingContent
+    $existingLineList = @(Get-NovaGitIgnoreLineList -Content $ExistingContent)
     $lineListToAppend = @(Get-NovaGitIgnoreLineListToAppend -ExistingLineList $existingLineList)
     if ($lineListToAppend.Count -eq 0) {
         return $null
     }
 
-    $updatedLineList = [System.Collections.Generic.List[string]]::new()
-    foreach ($existingLine in $existingLineList) {
-        $updatedLineList.Add($existingLine)
+    $separatorList = $existingLineList.Count -gt 0 ? @('') : @()
+    return ConvertTo-NovaGitIgnoreContent -LineList ($existingLineList + $separatorList + $lineListToAppend)
+}
+
+function Get-NovaGitIgnoreChangePlan {
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param([Parameter(Mandatory)][string]$GitIgnorePath)
+
+    if (-not (Test-Path -LiteralPath $GitIgnorePath -PathType Leaf)) {
+        return @{Action = 'Create default .gitignore'; Content = ConvertTo-NovaGitIgnoreContent -LineList (Get-NovaGitIgnoreManagedLineList)}
     }
 
-    if ($updatedLineList.Count -gt 0) {
-        $updatedLineList.Add('')
-    }
-
-    foreach ($lineToAppend in $lineListToAppend) {
-        $updatedLineList.Add($lineToAppend)
-    }
-
-    return ConvertTo-NovaGitIgnoreContent -LineList $updatedLineList
+    $updatedContent = Get-NovaGitIgnoreUpdatedContent -ExistingContent (Get-Content -LiteralPath $GitIgnorePath -Raw)
+    return ($null -eq $updatedContent) ? $null : @{Action = 'Append missing default .gitignore entries'; Content = $updatedContent}
 }
 
 function Update-NovaGitIgnore {
@@ -108,25 +92,10 @@ function Update-NovaGitIgnore {
     )
 
     $gitIgnorePath = Join-Path $ProjectRoot '.gitignore'
-    if (-not (Test-Path -LiteralPath $gitIgnorePath -PathType Leaf)) {
-        if (-not $PSCmdlet.ShouldProcess($gitIgnorePath, 'Create default .gitignore')) {
-            return
-        }
-
-        $content = ConvertTo-NovaGitIgnoreContent -LineList (Get-NovaGitIgnoreManagedLineList)
-        Set-Content -LiteralPath $gitIgnorePath -Value $content -Encoding utf8 -NoNewline
+    $plan = Get-NovaGitIgnoreChangePlan -GitIgnorePath $gitIgnorePath
+    if ($null -eq $plan -or -not $PSCmdlet.ShouldProcess($gitIgnorePath, $plan.Action)) {
         return
     }
 
-    $existingContent = Get-Content -LiteralPath $gitIgnorePath -Raw
-    $updatedContent = Get-NovaGitIgnoreUpdatedContent -ExistingContent $existingContent
-    if ($null -eq $updatedContent) {
-        return
-    }
-
-    if (-not $PSCmdlet.ShouldProcess($gitIgnorePath, 'Append missing default .gitignore entries')) {
-        return
-    }
-
-    Set-Content -LiteralPath $gitIgnorePath -Value $updatedContent -Encoding utf8 -NoNewline
+    Set-Content -LiteralPath $gitIgnorePath -Value $plan.Content -Encoding utf8 -NoNewline
 }

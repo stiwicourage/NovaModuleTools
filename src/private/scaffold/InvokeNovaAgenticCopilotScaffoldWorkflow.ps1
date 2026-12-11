@@ -1,20 +1,18 @@
+function Get-NovaAgenticCopilotScaffoldWarningSection {
+    [CmdletBinding()]
+    [OutputType([string[]])]
+    param([Parameter(Mandatory)][string]$Heading, [string[]]$PathList = @())
+
+    return @('', $Heading) + @($PathList | ForEach-Object {"- $_"})
+}
+
 function Get-NovaAgenticCopilotScaffoldWarningMessage {
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][pscustomobject]$WorkflowContext
-    )
+    param([Parameter(Mandatory)][pscustomobject]$WorkflowContext)
 
-    $messageLines = @(
-        "Nova will apply the managed Agentic Copilot scaffold in $( $WorkflowContext.ProjectRoot )."
-        ''
-        'These paths will be overwritten:'
-    )
-    $messageLines += @($WorkflowContext.ManagedOverwritePathList | ForEach-Object {"- $_"})
-    $messageLines += @(
-        ''
-        'These files will only be created when missing:'
-    )
-    $messageLines += @($WorkflowContext.AddOnlyPathList | ForEach-Object {"- $_"})
+    $messageLines = @("Nova will apply the managed Agentic Copilot scaffold in $( $WorkflowContext.ProjectRoot ).")
+    $messageLines += Get-NovaAgenticCopilotScaffoldWarningSection -Heading 'These paths will be overwritten:' -PathList $WorkflowContext.ManagedOverwritePathList
+    $messageLines += Get-NovaAgenticCopilotScaffoldWarningSection -Heading 'These files will only be created when missing:' -PathList $WorkflowContext.AddOnlyPathList
     return $messageLines -join [Environment]::NewLine
 }
 
@@ -63,34 +61,44 @@ function Invoke-NovaAgenticCopilotScaffoldWorkflow {
         return
     }
 
-    $progressActivity = 'Applying Agentic Copilot scaffold'
+    Invoke-NovaAgenticCopilotScaffoldStepList -Activity 'Applying Agentic Copilot scaffold' -WorkflowContext $WorkflowContext
+    Write-NovaAgenticCopilotScaffoldResult -WorkflowContext $WorkflowContext
+}
+
+function Invoke-NovaAgenticCopilotScaffoldStepList {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Activity, [Parameter(Mandatory)][pscustomobject]$WorkflowContext)
 
     try {
-        Invoke-NovaAgenticCopilotScaffoldStep -Activity $progressActivity -Status 'Confirming overwrite warning' -PercentComplete 20 -Action {
-            Confirm-NovaAgenticCopilotScaffoldWarning -WorkflowContext $WorkflowContext
-        }
-
-        Invoke-NovaAgenticCopilotScaffoldStep -Activity $progressActivity -Status 'Refreshing managed scaffold files' -PercentComplete 75 -Action {
-            Initialize-NovaModuleAgenticCopilotScaffold -Answer $WorkflowContext.AnswerSet -ProjectRoot $WorkflowContext.ProjectRoot -ScaffoldPolicy $WorkflowContext.ScaffoldPolicy
+        foreach ($step in Get-NovaAgenticCopilotScaffoldStepList) {
+            Invoke-NovaAgenticCopilotScaffoldStep -Activity $Activity -Step $step -WorkflowContext $WorkflowContext
         }
     } finally {
-        Write-Progress -Activity $progressActivity -Completed
+        Write-Progress -Activity $Activity -Completed
     }
+}
 
-    Write-NovaAgenticCopilotScaffoldResult -WorkflowContext $WorkflowContext
+function Get-NovaAgenticCopilotScaffoldStepList {
+    [CmdletBinding()]
+    [OutputType([object[]])]
+    param()
+
+    return @(
+        @{Status = 'Confirming overwrite warning'; PercentComplete = 20; Action = {param($Context) Confirm-NovaAgenticCopilotScaffoldWarning -WorkflowContext $Context}}
+        @{Status = 'Refreshing managed scaffold files'; PercentComplete = 75; Action = {param($Context) Initialize-NovaModuleAgenticCopilotScaffold -Answer $Context.AnswerSet -ProjectRoot $Context.ProjectRoot -ScaffoldPolicy $Context.ScaffoldPolicy}}
+    )
 }
 
 function Invoke-NovaAgenticCopilotScaffoldStep {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$Activity,
-        [Parameter(Mandatory)][string]$Status,
-        [Parameter(Mandatory)][int]$PercentComplete,
-        [Parameter(Mandatory)][scriptblock]$Action
+        [Parameter(Mandatory)][hashtable]$Step,
+        [Parameter(Mandatory)][pscustomobject]$WorkflowContext
     )
 
-    Write-Progress -Activity $Activity -Status $Status -PercentComplete $PercentComplete
-    & $Action
+    Write-Progress -Activity $Activity -Status $Step.Status -PercentComplete $Step.PercentComplete
+    & $Step.Action $WorkflowContext
 }
 
 function Write-NovaAgenticCopilotScaffoldResult {

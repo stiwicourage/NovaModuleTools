@@ -11,31 +11,83 @@ function Get-NovaModuleAgenticCopilotProjectShortName {
     return $Answer.ProjectShortName
 }
 
-function Get-NovaModuleAgenticCopilotTemplateTokenMap {
+function Get-NovaModuleAgenticCopilotProjectDescription {
     [CmdletBinding()]
-    [OutputType([System.Collections.Specialized.OrderedDictionary])]
-    param(
-        [Parameter(Mandatory)][hashtable]$Answer
-    )
+    [OutputType([string])]
+    param([Parameter(Mandatory)][hashtable]$Answer)
 
-    $description = if ( [string]::IsNullOrWhiteSpace($Answer.Description)) {
-        "$( $Answer.ProjectName ) is a PowerShell module project scaffolded with NovaModuleTools."
-    } else {
-        $Answer.Description.TrimEnd('. ') + '.'
+    if ([string]::IsNullOrWhiteSpace($Answer.Description)) {
+        return "$( $Answer.ProjectName ) is a PowerShell module project scaffolded with NovaModuleTools."
     }
 
-    return [ordered]@{
-        '{{ProjectName}}' = $Answer.ProjectName
-        '{{ShortName}}' = Get-NovaModuleAgenticCopilotProjectShortName -Answer $Answer
-        '{{ProjectDescription}}' = $description
-        '{{StartHereBody}}' = @'
+    return $Answer.Description.TrimEnd('. ') + '.'
+}
+
+function Get-NovaModuleAgenticCopilotDefaultStartHereBody {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param()
+
+    return @'
 Use this repository as the starting point for your module.
 
 - Review `README.md`, `CONTRIBUTING.md`, and `.github/copilot-instructions.md`.
 - Use `Invoke-NovaBuild` / `% nova build` to produce the first local build.
 - Use `Invoke-NovaTest` / `% nova test` for unit tests and `Test-NovaBuild` / `% nova test --build` for build-validation integration tests before opening a pull request.
 '@
+}
+
+function Get-NovaModuleAgenticCopilotTemplateTokenMap {
+    [CmdletBinding()]
+    [OutputType([System.Collections.Specialized.OrderedDictionary])]
+    param([Parameter(Mandatory)][hashtable]$Answer)
+
+    return [ordered]@{
+        '{{ProjectName}}' = $Answer.ProjectName
+        '{{ShortName}}' = Get-NovaModuleAgenticCopilotProjectShortName -Answer $Answer
+        '{{ProjectDescription}}' = Get-NovaModuleAgenticCopilotProjectDescription -Answer $Answer
+        '{{StartHereBody}}' = Get-NovaModuleAgenticCopilotDefaultStartHereBody
     }
+}
+
+function Get-NovaModuleAgenticCopilotExampleIntroduction {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param()
+
+    return @'
+The packaged example scaffold keeps its working sample source, tests, and package configuration so you can inspect and adapt a real Nova project layout.
+
+'@
+}
+
+function Get-NovaModuleAgenticCopilotExampleStartHereBody {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][string]$ProjectRoot)
+
+    $existingReadmePath = Join-Path $ProjectRoot 'README.md'
+    $existingReadmeContent = (Test-Path -LiteralPath $existingReadmePath) ? (Get-Content -LiteralPath $existingReadmePath -Raw) : ''
+    $headingIndex = $existingReadmeContent.IndexOf("`n## ")
+    if ($headingIndex -lt 0) {
+        return $null
+    }
+
+    return (Get-NovaModuleAgenticCopilotExampleIntroduction) + $existingReadmeContent.Substring($headingIndex + 1).TrimStart()
+}
+
+function Get-NovaModuleAgenticCopilotTokenMapWithStartHere {
+    [CmdletBinding()]
+    [OutputType([System.Collections.Specialized.OrderedDictionary])]
+    param([Parameter(Mandatory)][hashtable]$TokenMap, [Parameter(Mandatory)][string]$StartHereBody)
+
+    $mergedTokenMap = [ordered]@{}
+    foreach ($entry in $TokenMap.GetEnumerator()) {
+        $mergedTokenMap[$entry.Key] = $entry.Value
+    }
+
+    $mergedTokenMap['{{StartHereBody}}'] = $StartHereBody
+    return $mergedTokenMap
 }
 
 function Get-NovaModuleAgenticCopilotReadmeContent {
@@ -47,33 +99,9 @@ function Get-NovaModuleAgenticCopilotReadmeContent {
         [switch]$Example
     )
 
-    if (-not $Example) {
-        return Expand-NovaModuleAgenticCopilotTemplateContent -Content $TemplateContent -TokenMap $TokenMap
-    }
-
-    $existingReadmePath = Join-Path $ProjectRoot 'README.md'
-    if (-not (Test-Path -LiteralPath $existingReadmePath)) {
-        return Expand-NovaModuleAgenticCopilotTemplateContent -Content $TemplateContent -TokenMap $TokenMap
-    }
-
-    $existingReadmeContent = Get-Content -LiteralPath $existingReadmePath -Raw
-    $headingIndex = $existingReadmeContent.IndexOf("`n## ")
-    if ($headingIndex -lt 0) {
-        return Expand-NovaModuleAgenticCopilotTemplateContent -Content $TemplateContent -TokenMap $TokenMap
-    }
-
-    $startHereBody = @'
-The packaged example scaffold keeps its working sample source, tests, and package configuration so you can inspect and adapt a real Nova project layout.
-
-'@ + $existingReadmeContent.Substring($headingIndex + 1).TrimStart()
-    $mergedTokenMap = [ordered]@{}
-
-    foreach ($entry in $TokenMap.GetEnumerator()) {
-        $mergedTokenMap[$entry.Key] = $entry.Value
-    }
-
-    $mergedTokenMap['{{StartHereBody}}'] = $startHereBody
-    return Expand-NovaModuleAgenticCopilotTemplateContent -Content $TemplateContent -TokenMap $mergedTokenMap
+    $startHereBody = $Example ? (Get-NovaModuleAgenticCopilotExampleStartHereBody -ProjectRoot $ProjectRoot) : $null
+    $effectiveTokenMap = $startHereBody ? (Get-NovaModuleAgenticCopilotTokenMapWithStartHere -TokenMap $TokenMap -StartHereBody $startHereBody) : $TokenMap
+    return Expand-NovaModuleAgenticCopilotTemplateContent -Content $TemplateContent -TokenMap $effectiveTokenMap
 }
 
 function Expand-NovaModuleAgenticCopilotTemplateContent {
@@ -94,21 +122,11 @@ function Expand-NovaModuleAgenticCopilotTemplateContent {
 function Test-NovaModuleAgenticCopilotTemplateFileEnabled {
     [CmdletBinding()]
     [OutputType([bool])]
-    param(
-        [Parameter(Mandatory)][hashtable]$Answer,
-        [Parameter(Mandatory)][string]$RelativePath,
-        [switch]$Example
-    )
+    param([Parameter(Mandatory)][hashtable]$Answer, [Parameter(Mandatory)][string]$RelativePath, [switch]$Example)
 
-    if (-not $RelativePath.StartsWith('tests/', [System.StringComparison]::OrdinalIgnoreCase)) {
-        return $true
-    }
-
-    if ($Example) {
-        return $true
-    }
-
-    return $Answer.ContainsKey('EnablePester') -and $Answer.EnablePester -eq 'Yes'
+    $isTestFile = $RelativePath.StartsWith('tests/', [System.StringComparison]::OrdinalIgnoreCase)
+    $pesterEnabled = $Answer.ContainsKey('EnablePester') -and $Answer.EnablePester -eq 'Yes'
+    return (-not $isTestFile) -or [bool]$Example -or $pesterEnabled
 }
 
 function Test-NovaModuleAgenticCopilotPathMatchesPolicyEntry {
@@ -145,24 +163,15 @@ function Test-NovaModuleAgenticCopilotPathMatchesPolicyList {
 function Get-NovaModuleAgenticCopilotDestinationWriteMode {
     [CmdletBinding()]
     [OutputType([string])]
-    param(
-        [Parameter(Mandatory)][string]$RelativePath,
-        [AllowNull()][pscustomobject]$ScaffoldPolicy
-    )
+    param([Parameter(Mandatory)][string]$RelativePath, [AllowNull()][pscustomobject]$ScaffoldPolicy)
 
     if ($null -eq $ScaffoldPolicy) {
         return 'Overwrite'
     }
 
-    if (Test-NovaModuleAgenticCopilotPathMatchesPolicyList -RelativePath $RelativePath -EntryList $ScaffoldPolicy.ManagedOverwritePathList) {
-        return 'Overwrite'
-    }
-
-    if (Test-NovaModuleAgenticCopilotPathMatchesPolicyList -RelativePath $RelativePath -EntryList $ScaffoldPolicy.AddOnlyPathList) {
-        return 'AddIfMissing'
-    }
-
-    return 'Skip'
+    $modeByPolicyList = [ordered]@{ManagedOverwritePathList = 'Overwrite'; AddOnlyPathList = 'AddIfMissing'}
+    $matchedList = $modeByPolicyList.Keys | Where-Object {Test-NovaModuleAgenticCopilotPathMatchesPolicyList -RelativePath $RelativePath -EntryList $ScaffoldPolicy.$_} | Select-Object -First 1
+    return $matchedList ? $modeByPolicyList[$matchedList] : 'Skip'
 }
 
 function Test-NovaModuleAgenticCopilotShouldWriteDestinationFile {
@@ -187,26 +196,14 @@ function Test-NovaModuleAgenticCopilotShouldWriteDestinationFile {
 function ConvertTo-NovaModuleAgenticCopilotNormalizedFileContent {
     [CmdletBinding()]
     [OutputType([string])]
-    param(
-        [AllowEmptyString()][string]$Content
-    )
+    param([AllowEmptyString()][string]$Content)
 
-    if ($null -eq $Content -or $Content.Length -eq 0) {
-        return $Content
-    }
-
-    $trimmedContent = $Content.TrimEnd([char[]]@([char]13, [char]10))
+    $trimmedContent = [string]::IsNullOrEmpty($Content) ? '' : $Content.TrimEnd([char[]]@([char]13, [char]10))
     if ($trimmedContent.Length -eq 0) {
         return $Content
     }
 
-    $lineEnding = if ( $Content.Contains("`r`n")) {
-        "`r`n"
-    } else {
-        "`n"
-    }
-
-    return $trimmedContent + $lineEnding
+    return $trimmedContent + ($Content.Contains("`r`n") ? "`r`n" : "`n")
 }
 
 function Get-NovaModuleAgenticCopilotDestinationContent {
@@ -240,6 +237,53 @@ function Write-NovaModuleAgenticCopilotDestinationFile {
     Set-Content -LiteralPath $DestinationPath -Value $normalizedContent -Encoding utf8 -NoNewline
 }
 
+function Get-NovaModuleAgenticCopilotTemplateTarget {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][System.IO.FileInfo]$TemplateFile, [Parameter(Mandatory)][hashtable]$Context)
+
+    $relativePath = Get-NormalizedRelativePath -Root $Context.TemplateRoot -FullName $TemplateFile.FullName
+    if (-not (Test-NovaModuleAgenticCopilotTemplateFileEnabled -Answer $Context.Answer -RelativePath $relativePath -Example:$Context.Example)) {
+        return $null
+    }
+
+    $destinationPath = Join-Path $Context.ProjectRoot ($relativePath -replace '/', [System.IO.Path]::DirectorySeparatorChar)
+    $writeMode = Get-NovaModuleAgenticCopilotDestinationWriteMode -RelativePath $relativePath -ScaffoldPolicy $Context.ScaffoldPolicy
+    if (Test-NovaModuleAgenticCopilotShouldWriteDestinationFile -DestinationPath $destinationPath -WriteMode $writeMode) {
+        return [pscustomobject]@{RelativePath = $relativePath; DestinationPath = $destinationPath}
+    }
+
+    return $null
+}
+
+function Write-NovaModuleAgenticCopilotTemplateFile {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][System.IO.FileInfo]$TemplateFile, [Parameter(Mandatory)][hashtable]$Context)
+
+    $target = Get-NovaModuleAgenticCopilotTemplateTarget -TemplateFile $TemplateFile -Context $Context
+    if ($null -eq $target) {
+        return
+    }
+
+    $templateContent = Get-Content -LiteralPath $TemplateFile.FullName -Raw
+    $destinationContent = Get-NovaModuleAgenticCopilotDestinationContent -RelativePath $target.RelativePath -TemplateContent $templateContent -ScaffoldContext $Context
+    Write-NovaModuleAgenticCopilotDestinationFile -DestinationPath $target.DestinationPath -Content $destinationContent
+}
+
+function Get-NovaModuleAgenticCopilotScaffoldContext {
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param([Parameter(Mandatory)][hashtable]$Answer, [Parameter(Mandatory)][string]$ProjectRoot, [bool]$Example, [AllowNull()][pscustomobject]$ScaffoldPolicy)
+
+    return @{
+        TemplateRoot = Get-NovaModuleAgenticCopilotTemplateRoot
+        Answer = $Answer
+        TokenMap = Get-NovaModuleAgenticCopilotTemplateTokenMap -Answer $Answer
+        ProjectRoot = $ProjectRoot
+        Example = $Example
+        ScaffoldPolicy = $ScaffoldPolicy
+    }
+}
+
 function Initialize-NovaModuleAgenticCopilotScaffold {
     [CmdletBinding()]
     param(
@@ -249,29 +293,8 @@ function Initialize-NovaModuleAgenticCopilotScaffold {
         [AllowNull()][pscustomobject]$ScaffoldPolicy = $null
     )
 
-    $templateRoot = Get-NovaModuleAgenticCopilotTemplateRoot
-    $tokenMap = Get-NovaModuleAgenticCopilotTemplateTokenMap -Answer $Answer
-    $scaffoldContext = [ordered]@{
-        TokenMap = $tokenMap
-        ProjectRoot = $ProjectRoot
-        Example = [bool]$Example
-    }
-    $templateFileList = @(Get-ChildItem -LiteralPath $templateRoot -File -Recurse -Force | Sort-Object FullName)
-
-    foreach ($templateFile in $templateFileList) {
-        $relativePath = Get-NormalizedRelativePath -Root $templateRoot -FullName $templateFile.FullName
-        if (-not (Test-NovaModuleAgenticCopilotTemplateFileEnabled -Answer $Answer -RelativePath $relativePath -Example:$Example)) {
-            continue
-        }
-
-        $destinationPath = Join-Path $ProjectRoot ($relativePath -replace '/', [System.IO.Path]::DirectorySeparatorChar)
-        $writeMode = Get-NovaModuleAgenticCopilotDestinationWriteMode -RelativePath $relativePath -ScaffoldPolicy $ScaffoldPolicy
-        if (-not (Test-NovaModuleAgenticCopilotShouldWriteDestinationFile -DestinationPath $destinationPath -WriteMode $writeMode)) {
-            continue
-        }
-
-        $templateContent = Get-Content -LiteralPath $templateFile.FullName -Raw
-        $destinationContent = Get-NovaModuleAgenticCopilotDestinationContent -RelativePath $relativePath -TemplateContent $templateContent -ScaffoldContext $scaffoldContext
-        Write-NovaModuleAgenticCopilotDestinationFile -DestinationPath $destinationPath -Content $destinationContent
+    $context = Get-NovaModuleAgenticCopilotScaffoldContext -Answer $Answer -ProjectRoot $ProjectRoot -Example ([bool]$Example) -ScaffoldPolicy $ScaffoldPolicy
+    Get-ChildItem -LiteralPath $context.TemplateRoot -File -Recurse -Force | Sort-Object FullName | ForEach-Object {
+        Write-NovaModuleAgenticCopilotTemplateFile -TemplateFile $_ -Context $context
     }
 }
