@@ -1,3 +1,15 @@
+$qualitySourceRoot = Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))) 'src/private/quality'
+foreach ($fileName in @(
+    'GetNovaTestWorkflowContext.ps1', 'GetNovaTestWorkflowOperation.ps1', 'AssertNovaPesterAvailable.ps1'
+    'GetNovaSupportedPesterModuleSpecification.ps1', 'GetNovaPesterVersionRangeText.ps1', 'GetNovaPesterModuleRequirement.ps1'
+    'GetNovaPesterSettingValue.ps1', 'GetNovaTestOptionValue.ps1', 'GetNovaDiscoveredTestPathState.ps1'
+    'GetNovaTestWorkflowProfile.ps1', 'GetNovaTestWorkflowPesterConfiguration.ps1', 'GetNovaEnabledPesterCodeCoverageSetting.ps1'
+    'GetNovaPesterCoverageConfigurationState.ps1', 'GetNovaResolvedPesterCoveragePath.ps1'
+    'ResolveNovaPesterProjectPath.ps1', 'GetNovaPesterPathOptionValue.ps1'
+)) {
+    . (Join-Path $qualitySourceRoot $fileName)
+}
+
 function Test-ProjectSchema {
     param($Name)
 }
