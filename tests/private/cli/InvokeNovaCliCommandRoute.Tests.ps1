@@ -279,3 +279,16 @@ Describe 'Invoke-NovaCliCommandRoute' {
         $record.Exception.Message | Should -Be "Unknown nova command: bogus. Run 'nova --help' to list available commands, or 'nova --help <command>' for command-specific help."
     }
 }
+
+Describe 'Invoke-NovaCliCommandRoute table-driven routes' {
+    It 'routes the --help command to root help' {
+        Mock Get-NovaCliHelp {'root-help'}
+        Invoke-NovaCliCommandRoute -InvocationContext (New-TestContext -Command '--help') | Should -Be 'root-help'
+    }
+
+    It 'routes info through Get-NovaProjectInfo' {
+        Mock Get-NovaProjectInfo {'info'}
+        Invoke-NovaCliCommandRoute -InvocationContext (New-TestContext -Command 'info' -CommonParameters @{Verbose = $true}) | Should -Be 'info'
+        Assert-MockCalled Get-NovaProjectInfo -Times 1
+    }
+}
