@@ -36,6 +36,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   collection are split into smaller helpers without behavior changes.
 - The internal self-update workflow, update warning, workflow context, update plan, notification preference and
   script-timeout helpers are split into smaller helpers without behavior changes.
+- The internal update notification, PSModuleUpdate plan, prerelease confirmation, dependency import and prerelease
+  availability helpers are split into smaller helpers without behavior changes.
 - The internal test workflow is split into focused helpers, with source-mirrored tests for the extracted files, making
   progress handling and test maintenance easier to follow without changing the public workflow.
 - The internal test workflow context builder is split into small single-purpose helpers, improving maintainability
