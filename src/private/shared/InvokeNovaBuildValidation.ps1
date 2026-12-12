@@ -1,8 +1,6 @@
 function Invoke-NovaBuildValidation {
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][pscustomobject]$WorkflowContext
-    )
+    param([Parameter(Mandatory)][pscustomobject]$WorkflowContext)
 
     $overrideWarningRequested = ($WorkflowContext.PSObject.Properties.Name -contains 'OverrideWarningRequested') -and $WorkflowContext.OverrideWarningRequested
     $workflowParams = Get-NovaBuildCommandParameterMap -WorkflowParams $WorkflowContext.WorkflowParams -OverrideWarningRequested:$overrideWarningRequested

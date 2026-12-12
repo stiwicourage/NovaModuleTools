@@ -12,22 +12,24 @@ function Get-NovaSecretSourceValue {
     return $null
 }
 
+function Get-NovaSecretEnvironmentVariableName {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][pscustomobject]$SecretSources)
+
+    $nameList = 'ExplicitEnvironmentVariableName', 'ConfiguredEnvironmentVariableName', 'DefaultEnvironmentVariableName'
+    return Get-NovaFirstConfiguredValue -CandidateList @($nameList | ForEach-Object {Get-NovaSecretSourceValue -SecretSources $SecretSources -Name $_})
+}
+
 function Resolve-NovaSecretValue {
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][pscustomobject]$SecretSources
-    )
+    param([Parameter(Mandatory)][pscustomobject]$SecretSources)
 
     $explicitValue = Get-NovaSecretSourceValue -SecretSources $SecretSources -Name 'ExplicitValue'
     if (Test-NovaConfiguredValue -Value $explicitValue) {
         return $explicitValue
     }
 
-    $environmentVariableName = Get-NovaFirstConfiguredValue -CandidateList @(
-        (Get-NovaSecretSourceValue -SecretSources $SecretSources -Name 'ExplicitEnvironmentVariableName')
-        (Get-NovaSecretSourceValue -SecretSources $SecretSources -Name 'ConfiguredEnvironmentVariableName')
-        (Get-NovaSecretSourceValue -SecretSources $SecretSources -Name 'DefaultEnvironmentVariableName')
-    )
+    $environmentVariableName = Get-NovaSecretEnvironmentVariableName -SecretSources $SecretSources
     if (Test-NovaConfiguredValue -Value $environmentVariableName) {
         return Get-NovaEnvironmentVariableValue -Name $environmentVariableName
     }

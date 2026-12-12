@@ -1,12 +1,7 @@
 function Get-NovaModuleReleaseNotesMessage {
     [CmdletBinding(DefaultParameterSetName = 'Module')]
     [OutputType([string])]
-    param(
-        [Parameter(ParameterSetName = 'Module')]
-        [object]$Module = $ExecutionContext.SessionState.Module,
-        [Parameter(ParameterSetName = 'Uri')]
-        [AllowNull()][string]$ReleaseNotesUri
-    )
+    param([Parameter(ParameterSetName = 'Module')][object]$Module = $ExecutionContext.SessionState.Module, [Parameter(ParameterSetName = 'Uri')][AllowNull()][string]$ReleaseNotesUri)
 
     if ($PSCmdlet.ParameterSetName -eq 'Module') {
         $ReleaseNotesUri = Get-NovaModuleReleaseNotesUri -Module $Module

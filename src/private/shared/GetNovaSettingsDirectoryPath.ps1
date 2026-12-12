@@ -7,23 +7,19 @@ function Get-NovaSettingsDirectoryPath {
     return Join-Path (Get-NovaSettingsRootPath) $ApplicationName
 }
 
+function Get-NovaConfiguredEnvironmentValue {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Name)
+
+    $value = Get-NovaEnvironmentVariableValue -Name $Name
+    return (Test-NovaConfiguredValue -Value $value) ? $value : $null
+}
+
 function Get-NovaSettingsRootPath {
     [CmdletBinding()]
-    param(
-        [bool]$IsWindowsPlatform = $IsWindows
-    )
+    param([bool]$IsWindowsPlatform = $IsWindows)
 
-    if ($IsWindowsPlatform) {
-        $appData = Get-NovaEnvironmentVariableValue -Name 'APPDATA'
-        if (Test-NovaConfiguredValue -Value $appData) {
-            return $appData
-        }
-    }
-
-    $xdgConfigHome = Get-NovaEnvironmentVariableValue -Name 'XDG_CONFIG_HOME'
-    if (Test-NovaConfiguredValue -Value $xdgConfigHome) {
-        return $xdgConfigHome
-    }
-
-    return Join-Path $HOME '.config'
+    $appData = $IsWindowsPlatform ? (Get-NovaConfiguredEnvironmentValue -Name 'APPDATA') : $null
+    $configHome = $appData ?? (Get-NovaConfiguredEnvironmentValue -Name 'XDG_CONFIG_HOME')
+    return $configHome ?? (Join-Path $HOME '.config')
 }

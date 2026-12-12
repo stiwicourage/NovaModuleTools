@@ -1,24 +1,26 @@
+function Get-NovaDynamicParameterAttribute {
+    [CmdletBinding()]
+    [OutputType([System.Management.Automation.ParameterAttribute])]
+    param([string]$ParameterSetName, [switch]$Mandatory)
+
+    $attribute = [System.Management.Automation.ParameterAttribute]::new()
+    $attribute.Mandatory = [bool]$Mandatory
+    if (-not [string]::IsNullOrEmpty($ParameterSetName)) {
+        $attribute.ParameterSetName = $ParameterSetName
+    }
+
+    return $attribute
+}
+
 function Get-NovaDynamicParameterAttributeCollection {
     [CmdletBinding()]
     [OutputType([System.Collections.ObjectModel.Collection[System.Attribute]])]
-    param(
-        [string[]]$ParameterSetNameList = @(),
-        [switch]$Mandatory
-    )
+    param([string[]]$ParameterSetNameList = @(), [switch]$Mandatory)
 
     $attributeCollection = [System.Collections.ObjectModel.Collection[System.Attribute]]::new()
-    if ($ParameterSetNameList.Count -eq 0) {
-        $attribute = [System.Management.Automation.ParameterAttribute]::new()
-        $attribute.Mandatory = [bool]$Mandatory
-        $attributeCollection.Add($attribute)
-        return $attributeCollection
-    }
-
-    foreach ($parameterSetName in $ParameterSetNameList) {
-        $attribute = [System.Management.Automation.ParameterAttribute]::new()
-        $attribute.ParameterSetName = $parameterSetName
-        $attribute.Mandatory = [bool]$Mandatory
-        $attributeCollection.Add($attribute)
+    $setNameList = $ParameterSetNameList.Count -eq 0 ? @('') : $ParameterSetNameList
+    foreach ($parameterSetName in $setNameList) {
+        $attributeCollection.Add((Get-NovaDynamicParameterAttribute -ParameterSetName $parameterSetName -Mandatory:$Mandatory))
     }
 
     return $attributeCollection
