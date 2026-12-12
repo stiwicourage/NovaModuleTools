@@ -1,27 +1,32 @@
-function ConvertTo-NovaModuleSelfUpdatePlan {
+function Get-NovaModuleSelfUpdatePlanState {
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][pscustomobject]$InstalledModule,
-        [Parameter(Mandatory)][object]$UpdatePlan,
-        [Parameter(Mandatory)][bool]$PrereleaseNotificationsEnabled
-    )
+    [OutputType([hashtable])]
+    param([Parameter(Mandatory)][object]$UpdatePlan)
 
     $updateAvailable = $UpdatePlan.Disposition -ceq 'UpdateAvailable'
     $prereleaseTarget = $updateAvailable -and [bool]$UpdatePlan.TargetIsPrerelease
-    return [pscustomobject]@{
-        ModuleName = $InstalledModule.ModuleName
-        CurrentVersion = $InstalledModule.Version
-        TargetVersion = if ($updateAvailable) {[string]$UpdatePlan.TargetVersion} else {$null}
-        LookupCandidateVersion = [string]$UpdatePlan.TargetVersion
-        LookupCandidateChannel = if ($UpdatePlan.TargetIsPrerelease) {'Prerelease'} else {'Stable'}
-        LookupRepository = $UpdatePlan.RepositoryName
-        Scope = $UpdatePlan.Scope
-        PrereleaseNotificationsEnabled = $PrereleaseNotificationsEnabled
+    return @{
+        TargetVersion = $updateAvailable ? [string]$UpdatePlan.TargetVersion : $null
+        LookupCandidateChannel = $UpdatePlan.TargetIsPrerelease ? 'Prerelease' : 'Stable'
         UpdateAvailable = $updateAvailable
         RestartRequired = $UpdatePlan.Disposition -ceq 'AlreadyInstalledRestartRequired'
-        Updated = $false
-        Cancelled = $false
         IsPrereleaseTarget = $prereleaseTarget
         UsedAllowPrerelease = $prereleaseTarget
     }
+}
+
+function ConvertTo-NovaModuleSelfUpdatePlan {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][pscustomobject]$InstalledModule, [Parameter(Mandatory)][object]$UpdatePlan, [Parameter(Mandatory)][bool]$PrereleaseNotificationsEnabled)
+
+    return [pscustomobject]((Get-NovaModuleSelfUpdatePlanState -UpdatePlan $UpdatePlan) + @{
+        ModuleName = $InstalledModule.ModuleName
+        CurrentVersion = $InstalledModule.Version
+        LookupCandidateVersion = [string]$UpdatePlan.TargetVersion
+        LookupRepository = $UpdatePlan.RepositoryName
+        Scope = $UpdatePlan.Scope
+        PrereleaseNotificationsEnabled = $PrereleaseNotificationsEnabled
+        Updated = $false
+        Cancelled = $false
+    })
 }

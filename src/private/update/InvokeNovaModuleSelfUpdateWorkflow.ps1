@@ -47,37 +47,27 @@ function Complete-NovaModuleSelfUpdateResult {
 
 function Invoke-NovaModuleSelfUpdateWorkflow {
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][pscustomobject]$WorkflowContext,
-        [switch]$ShouldRun
-    )
+    param([Parameter(Mandatory)][pscustomobject]$WorkflowContext, [switch]$ShouldRun)
+
+    $skipExecution = Test-NovaModuleSelfUpdateWorkflowShouldSkipExecution -WorkflowContext $WorkflowContext -ShouldRun:$ShouldRun
+    $result = $skipExecution ? (Complete-NovaModuleSelfUpdateResult -Plan $WorkflowContext.Plan -ReleaseNotesUri $null) : (Invoke-NovaModuleSelfUpdateExecution -WorkflowContext $WorkflowContext)
+    Write-NovaModuleSelfUpdateWorkflowResult -Result $result -WorkflowContext $WorkflowContext
+    return $result
+}
+
+function Invoke-NovaModuleSelfUpdateExecution {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][pscustomobject]$WorkflowContext)
 
     $progressActivity = 'Updating NovaModuleTools'
-    $result = $null
-
-    if (Test-NovaModuleSelfUpdateWorkflowShouldSkipExecution -WorkflowContext $WorkflowContext -ShouldRun:$ShouldRun) {
-        $result = Complete-NovaModuleSelfUpdateResult -Plan $WorkflowContext.Plan -ReleaseNotesUri $null
-        Write-NovaModuleSelfUpdateWorkflowResult -Result $result -WorkflowContext $WorkflowContext
-        return $result
-    }
-
     try {
-        Invoke-NovaModuleSelfUpdateWorkflowStep -Activity $progressActivity -Status (Get-NovaModuleSelfUpdateWorkflowUpdateStatus -WorkflowContext $WorkflowContext) -PercentComplete 80 -Action {
-            Invoke-NovaModuleSelfUpdateOrStop -Plan $WorkflowContext.Plan -UpdatePlan $WorkflowContext.UpdatePlan
-        }
-
+        Invoke-NovaModuleSelfUpdateWorkflowStep -Activity $progressActivity -Status (Get-NovaModuleSelfUpdateWorkflowUpdateStatus -WorkflowContext $WorkflowContext) -PercentComplete 80 -Action {Invoke-NovaModuleSelfUpdateOrStop -Plan $WorkflowContext.Plan -UpdatePlan $WorkflowContext.UpdatePlan}
         $WorkflowContext.Plan.Updated = $true
-        $releaseNotesUri = Invoke-NovaModuleSelfUpdateWorkflowStep -Activity $progressActivity -Status 'Reading release notes from the updated module' -PercentComplete 95 -Action {
-            Get-NovaModuleReleaseNotesUri
-        }
-
-        $result = Complete-NovaModuleSelfUpdateResult -Plan $WorkflowContext.Plan -ReleaseNotesUri $releaseNotesUri
+        $releaseNotesUri = Invoke-NovaModuleSelfUpdateWorkflowStep -Activity $progressActivity -Status 'Reading release notes from the updated module' -PercentComplete 95 -Action {Get-NovaModuleReleaseNotesUri}
+        return Complete-NovaModuleSelfUpdateResult -Plan $WorkflowContext.Plan -ReleaseNotesUri $releaseNotesUri
     } finally {
         Write-Progress -Activity $progressActivity -Completed
     }
-
-    Write-NovaModuleSelfUpdateWorkflowResult -Result $result -WorkflowContext $WorkflowContext
-    return $result
 }
 
 function Test-NovaModuleSelfUpdateWorkflowShouldSkipExecution {
@@ -104,28 +94,22 @@ function Invoke-NovaModuleSelfUpdateWorkflowStep {
     & $Action
 }
 
+function Get-NovaModuleSelfUpdateWorkflowResultLine {
+    [CmdletBinding()]
+    [OutputType([string[]])]
+    param([Parameter(Mandatory)][pscustomobject]$Result, [switch]$WhatIfEnabled)
+
+    $detailLines = @("Current version: $( $Result.CurrentVersion )", (Get-NovaModuleSelfUpdateWorkflowTargetVersionLine -Result $Result), (Get-NovaModuleSelfUpdateWorkflowRepositoryLine -Result $Result))
+    return @($detailLines | Where-Object {-not [string]::IsNullOrWhiteSpace($_)}) + @(Get-NovaModuleSelfUpdateWorkflowNextStepLine -Result $Result -WhatIfEnabled:$WhatIfEnabled)
+}
+
 function Write-NovaModuleSelfUpdateWorkflowResult {
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][pscustomobject]$Result,
-        [Parameter(Mandatory)][pscustomobject]$WorkflowContext
-    )
+    param([Parameter(Mandatory)][pscustomobject]$Result, [Parameter(Mandatory)][pscustomobject]$WorkflowContext)
 
     $whatIfEnabled = Test-NovaModuleSelfUpdateWorkflowWhatIfEnabled -WorkflowContext $WorkflowContext
     Write-Message (Get-NovaModuleSelfUpdateWorkflowStatusMessage -Result $Result -WhatIfEnabled:$whatIfEnabled) -color (Get-NovaModuleSelfUpdateWorkflowStatusColor -Result $Result)
-    Write-Message "Current version: $( $Result.CurrentVersion )"
-
-    $targetVersionLine = Get-NovaModuleSelfUpdateWorkflowTargetVersionLine -Result $Result
-    if (-not [string]::IsNullOrWhiteSpace($targetVersionLine)) {
-        Write-Message $targetVersionLine
-    }
-
-    $repositoryLine = Get-NovaModuleSelfUpdateWorkflowRepositoryLine -Result $Result
-    if (-not [string]::IsNullOrWhiteSpace($repositoryLine)) {
-        Write-Message $repositoryLine
-    }
-
-    foreach ($line in (Get-NovaModuleSelfUpdateWorkflowNextStepLine -Result $Result -WhatIfEnabled:$whatIfEnabled)) {
+    foreach ($line in (Get-NovaModuleSelfUpdateWorkflowResultLine -Result $Result -WhatIfEnabled:$whatIfEnabled)) {
         Write-Message $line
     }
 }
@@ -157,24 +141,19 @@ function Get-NovaModuleSelfUpdateWorkflowUpdateStatus {
 function Get-NovaModuleSelfUpdateWorkflowStatusMessage {
     [CmdletBinding()]
     [OutputType([string])]
-    param(
-        [Parameter(Mandatory)][pscustomobject]$Result,
-        [switch]$WhatIfEnabled
-    )
+    param([Parameter(Mandatory)][pscustomobject]$Result, [switch]$WhatIfEnabled)
 
     if (-not $Result.UpdateAvailable) {
         return Get-NovaModuleSelfUpdateWorkflowNoUpdateMessage -Result $Result
     }
 
-    if ($WhatIfEnabled) {
-        return 'Self-update plan ready for NovaModuleTools'
+    $messageByState = @{
+        WhatIf = 'Self-update plan ready for NovaModuleTools'
+        Cancelled = 'Self-update cancelled for NovaModuleTools.'
+        Updated = "Updated NovaModuleTools to version $( $Result.TargetVersion )."
     }
-
-    if ($Result.Cancelled) {
-        return 'Self-update cancelled for NovaModuleTools.'
-    }
-
-    return "Updated NovaModuleTools to version $( $Result.TargetVersion )."
+    $state = $WhatIfEnabled ? 'WhatIf' : ($Result.Cancelled ? 'Cancelled' : 'Updated')
+    return $messageByState[$state]
 }
 
 function Get-NovaModuleSelfUpdateWorkflowNoUpdateMessage {
@@ -236,24 +215,12 @@ function Get-NovaModuleSelfUpdateWorkflowRepositoryLine {
 function Get-NovaModuleSelfUpdateWorkflowNextStepLine {
     [CmdletBinding()]
     [OutputType([object[]])]
-    param(
-        [Parameter(Mandatory)][pscustomobject]$Result,
-        [switch]$WhatIfEnabled
-    )
+    param([Parameter(Mandatory)][pscustomobject]$Result, [switch]$WhatIfEnabled)
 
     if (-not $Result.UpdateAvailable -or $Result.Cancelled) {
         return @()
     }
 
-    if ($WhatIfEnabled) {
-        return @(
-            'Next step:'
-            "Run Update-NovaModuleTool without -WhatIf when you are ready to install version $( $Result.TargetVersion )."
-        )
-    }
-
-    return @(
-        'Next step:'
-        'Get-NovaProjectInfo -InstalledNovaVersion'
-    )
+    $stepLine = $WhatIfEnabled ? "Run Update-NovaModuleTool without -WhatIf when you are ready to install version $( $Result.TargetVersion )." : 'Get-NovaProjectInfo -InstalledNovaVersion'
+    return @('Next step:', $stepLine)
 }

@@ -1,9 +1,6 @@
 function Invoke-NovaUpdateNotificationPreferenceChange {
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][pscustomobject]$WorkflowContext,
-        [switch]$ShouldRun
-    )
+    param([Parameter(Mandatory)][pscustomobject]$WorkflowContext, [switch]$ShouldRun)
 
     $whatIfEnabled = Test-NovaUpdateNotificationPreferenceChangeWhatIfEnabled -WorkflowContext $WorkflowContext
     if (-not $ShouldRun) {
@@ -94,22 +91,11 @@ function Get-NovaUpdateNotificationPreferenceChangeAvailabilityMessage {
 function Get-NovaUpdateNotificationPreferenceChangeNextStepLine {
     [CmdletBinding()]
     [OutputType([object[]])]
-    param(
-        [Parameter(Mandatory)][pscustomobject]$WorkflowContext,
-        [switch]$WhatIfEnabled
-    )
+    param([Parameter(Mandatory)][pscustomobject]$WorkflowContext, [switch]$WhatIfEnabled)
 
-    if ($WhatIfEnabled) {
-        return @(
-            'Next step:'
-            "Run $( Get-NovaUpdateNotificationPreferenceChangeCommandLine -WorkflowContext $WorkflowContext ) without -WhatIf when you are ready to store the preference."
-        )
-    }
-
-    return @(
-        'Next step:'
-        'Get-NovaUpdateNotificationPreference'
-    )
+    $commandLine = Get-NovaUpdateNotificationPreferenceChangeCommandLine -WorkflowContext $WorkflowContext
+    $stepLine = $WhatIfEnabled ? "Run $commandLine without -WhatIf when you are ready to store the preference." : 'Get-NovaUpdateNotificationPreference'
+    return @('Next step:', $stepLine)
 }
 
 function Get-NovaUpdateNotificationPreferenceChangeCommandLine {
