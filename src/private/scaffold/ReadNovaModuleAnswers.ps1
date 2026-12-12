@@ -14,21 +14,26 @@ function Test-NovaModuleQuestionShouldBeAsked {
     return [bool](& $condition $Answer)
 }
 
+function Add-NovaModuleQuestionAnswer {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][System.Collections.IDictionary]$Answer, [Parameter(Mandatory)][string]$Key, [Parameter(Mandatory)][object]$Question)
+
+    if (-not (Test-NovaModuleQuestionShouldBeAsked -Question $Question -Answer $Answer)) {
+        return
+    }
+
+    $Answer[$Key] = Read-AwesomeHost -Ask $Question
+    Assert-NovaModuleQuestionAnswerValid -Question $Question -Value $Answer[$Key]
+}
+
 function Read-NovaModuleAnswerSet {
     [CmdletBinding()]
     [OutputType([System.Collections.Specialized.OrderedDictionary])]
-    param(
-        [Parameter(Mandatory)][System.Collections.IDictionary]$Questions
-    )
+    param([Parameter(Mandatory)][System.Collections.IDictionary]$Questions)
 
     $answer = [ordered]@{}
     foreach ($question in $Questions.GetEnumerator()) {
-        if (-not (Test-NovaModuleQuestionShouldBeAsked -Question $question.Value -Answer $answer)) {
-            continue
-        }
-
-        $answer[$question.Key] = Read-AwesomeHost -Ask $question.Value
-        Assert-NovaModuleQuestionAnswerValid -Question $question.Value -Value $answer[$question.Key]
+        Add-NovaModuleQuestionAnswer -Answer $answer -Key $question.Key -Question $question.Value
     }
 
     return $answer

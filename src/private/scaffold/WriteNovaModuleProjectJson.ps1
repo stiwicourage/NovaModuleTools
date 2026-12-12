@@ -1,31 +1,43 @@
-function Write-NovaModuleProjectJson {
+function Add-NovaModuleProjectJsonAnswer {
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][hashtable]$Answer,
-        [Parameter(Mandatory)][string]$ProjectJsonFile,
-        [switch]$Example
-    )
+    param([Parameter(Mandatory)][System.Collections.IDictionary]$JsonData, [Parameter(Mandatory)][hashtable]$Answer)
 
-    $projectTemplatePath = Get-NovaModuleProjectTemplatePath -Example:$Example
-    $jsonData = Read-ProjectJsonData -ProjectJsonPath $projectTemplatePath
+    $JsonData.ProjectName = $Answer.ProjectName
+    $JsonData.Description = $Answer.Description
+    $JsonData.Version = $Answer.Version
+    $JsonData.Manifest.Author = $Answer.Author
+    $JsonData.Manifest.PowerShellHostVersion = $Answer.PowerShellHostVersion
+    Add-NovaModuleProjectJsonSchema -JsonData $JsonData
+}
 
-    $jsonData.ProjectName = $Answer.ProjectName
-    $jsonData.Description = $Answer.Description
-    $jsonData.Version = $Answer.Version
-    $jsonData.Manifest.Author = $Answer.Author
-    $jsonData.Manifest.PowerShellHostVersion = $Answer.PowerShellHostVersion
-    if (-not $Example) {
-        $jsonData.Manifest.GUID = (New-Guid).GUID
-    }
+function Add-NovaModuleProjectJsonSchema {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][System.Collections.IDictionary]$JsonData)
 
     $moduleVersion = $ExecutionContext.SessionState.Module.Version
     if ($null -ne $moduleVersion) {
-        $majorVersion = $moduleVersion.Major
-        $jsonData['$schema'] = "https://www.novamoduletools.com/schema/v$majorVersion/project.json"
+        $JsonData['$schema'] = "https://www.novamoduletools.com/schema/v$( $moduleVersion.Major )/project.json"
     }
+}
 
-    if (-not $Example -and $Answer.EnablePester -eq 'No') {
-        $jsonData.Remove('Pester')
+function Add-NovaModuleProjectJsonNewModuleField {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][System.Collections.IDictionary]$JsonData, [Parameter(Mandatory)][hashtable]$Answer)
+
+    $JsonData.Manifest.GUID = (New-Guid).GUID
+    if ($Answer.EnablePester -eq 'No') {
+        $JsonData.Remove('Pester')
+    }
+}
+
+function Write-NovaModuleProjectJson {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][hashtable]$Answer, [Parameter(Mandatory)][string]$ProjectJsonFile, [switch]$Example)
+
+    $jsonData = Read-ProjectJsonData -ProjectJsonPath (Get-NovaModuleProjectTemplatePath -Example:$Example)
+    Add-NovaModuleProjectJsonAnswer -JsonData $jsonData -Answer $Answer
+    if (-not $Example) {
+        Add-NovaModuleProjectJsonNewModuleField -JsonData $jsonData -Answer $Answer
     }
 
     Write-Verbose $jsonData

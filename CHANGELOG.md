@@ -32,6 +32,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   changes.
 - The internal scaffold helpers for module questions, Agentic Copilot templates, `.gitignore` updates, VS Code settings
   and the initialization and Agentic Copilot workflows are split into smaller helpers without behavior changes.
+- The internal scaffold helpers for project.json writing, workflow context, scaffold layout, scaffold creation and answer
+  collection are split into smaller helpers without behavior changes.
 - The internal test workflow is split into focused helpers, with source-mirrored tests for the extracted files, making
   progress handling and test maintenance easier to follow without changing the public workflow.
 - The internal test workflow context builder is split into small single-purpose helpers, improving maintainability
