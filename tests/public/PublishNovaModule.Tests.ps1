@@ -1,6 +1,7 @@
 BeforeAll {
     $projectRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
     . (Join-Path $projectRoot 'src/public/PublishNovaModule.ps1')
+    . (Join-Path $projectRoot 'src/private/release/GetNovaPublishCommandContext.ps1')
 
     . (Join-Path $PSScriptRoot 'PublishNovaModule.TestSupport.ps1')
 }

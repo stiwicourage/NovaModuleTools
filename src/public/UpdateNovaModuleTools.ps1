@@ -5,21 +5,10 @@ function Update-NovaModuleTool {
 
     Import-NovaPSModuleUpdateDependency -Cmdlet $PSCmdlet
     $workflowContext = Get-NovaModuleSelfUpdateWorkflowContext -WorkflowParams @{WhatIf = [bool]$WhatIfPreference}
-    $plan = $workflowContext.Plan
-    if ($plan.IsPrereleaseTarget -and -not $WhatIfPreference) {
-        $prereleaseConfirmed = Confirm-NovaPrereleaseModuleUpdate -Cmdlet $PSCmdlet -CurrentVersion $plan.CurrentVersion -TargetVersion $plan.TargetVersion
-        if (-not $prereleaseConfirmed) {
-            $plan.Cancelled = $true
-            return Invoke-NovaModuleSelfUpdateWorkflow -WorkflowContext $workflowContext -ShouldRun:$false
-        }
+    if (-not (Confirm-NovaModuleSelfUpdateTarget -Cmdlet $PSCmdlet -Plan $workflowContext.Plan -WhatIfEnabled:$WhatIfPreference)) {
+        return Invoke-NovaModuleSelfUpdateCancellation -WorkflowContext $workflowContext
     }
 
-    $shouldRun = $plan.UpdateAvailable -and $PSCmdlet.ShouldProcess($plan.ModuleName, $workflowContext.Action)
-    if (-not $shouldRun) {
-        $plan.Cancelled = (-not $WhatIfPreference) -and $plan.UpdateAvailable
-    }
-
-    $result = Invoke-NovaModuleSelfUpdateWorkflow -WorkflowContext $workflowContext -ShouldRun:$shouldRun
-    Write-NovaModuleReleaseNotesLink -ReleaseNotesUri $result.ReleaseNotesUri
-    return $result
+    $shouldRun = $workflowContext.Plan.UpdateAvailable -and $PSCmdlet.ShouldProcess($workflowContext.Plan.ModuleName, $workflowContext.Action)
+    return Complete-NovaModuleSelfUpdate -WorkflowContext $workflowContext -ShouldRun:([bool]$shouldRun) -WhatIfEnabled:$WhatIfPreference
 }

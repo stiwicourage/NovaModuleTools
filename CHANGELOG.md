@@ -46,6 +46,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   helpers with unchanged behavior, improving maintainability.
 - The shipped scaffold sample scripts (text file formatting check and example greeting) are simplified into smaller
   helpers with unchanged output.
+- The public commands `Invoke-NovaTest`, `Test-NovaBuild`, `Invoke-NovaRelease`, `Publish-NovaModule`,
+  `Deploy-NovaPackage`, `Get-NovaProjectInfo`, `Invoke-NovaCli`, `Update-NovaModuleTool` and `Update-NovaModuleVersion`
+  delegate their orchestration to small internal helpers, with unchanged parameters and behavior.
 - The internal test workflow is split into focused helpers, with source-mirrored tests for the extracted files, making
   progress handling and test maintenance easier to follow without changing the public workflow.
 - The internal test workflow context builder is split into small single-purpose helpers, improving maintainability
