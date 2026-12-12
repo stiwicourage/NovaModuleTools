@@ -7,14 +7,26 @@ function Get-NovaVersionUpdateWorkflowContext {
         [switch]$OverrideWarningRequested
     )
 
-    $projectInfo = Get-NovaProjectInfo -Path $ProjectRoot
     $commitMessages = @(Get-GitCommitMessageForVersionBump -ProjectRoot $ProjectRoot)
     Assert-NovaVersionBumpInferenceAvailability -ProjectRoot $ProjectRoot -CommitMessages $commitMessages -OverrideWarningRequested:$OverrideWarningRequested
-    $label = Get-NovaVersionLabelForBump -ProjectRoot $ProjectRoot -CommitMessages $commitMessages -ContinuousIntegrationRequested:$ContinuousIntegrationRequested
-    $labelResolution = Get-NovaVersionUpdateLabelResolution -ProjectInfo $projectInfo -Label $label -PreviewRelease:$PreviewRelease
-    $versionUpdatePlan = Get-NovaVersionUpdatePlan -ProjectInfo $projectInfo -Label $labelResolution.EffectiveLabel -PreviewRelease:$PreviewRelease
+    $contextInput = @{ProjectRoot = $ProjectRoot; ProjectInfo = (Get-NovaProjectInfo -Path $ProjectRoot); CommitMessages = $commitMessages}
+    $contextInput.Label = Get-NovaVersionLabelForBump -ProjectRoot $ProjectRoot -CommitMessages $commitMessages -ContinuousIntegrationRequested:$ContinuousIntegrationRequested
+    Add-NovaVersionUpdatePlanToContextInput -ContextInput $contextInput -PreviewRelease:$PreviewRelease
 
-    return Get-NovaVersionUpdateWorkflowContextObject -ProjectRoot $ProjectRoot -ProjectInfo $projectInfo -CommitMessages $commitMessages -Label $label -EffectiveLabel $labelResolution.EffectiveLabel -AdvisoryMessage $labelResolution.AdvisoryMessage -VersionUpdatePlan $versionUpdatePlan -PreviewRelease:$PreviewRelease -ContinuousIntegrationRequested:$ContinuousIntegrationRequested
+    return Get-NovaVersionUpdateWorkflowContextObject -ContextInput $contextInput -PreviewRelease:$PreviewRelease -ContinuousIntegrationRequested:$ContinuousIntegrationRequested
+}
+
+function Add-NovaVersionUpdatePlanToContextInput {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][hashtable]$ContextInput,
+        [switch]$PreviewRelease
+    )
+
+    $labelResolution = Get-NovaVersionUpdateLabelResolution -ProjectInfo $ContextInput.ProjectInfo -Label $ContextInput.Label -PreviewRelease:$PreviewRelease
+    $ContextInput.EffectiveLabel = $labelResolution.EffectiveLabel
+    $ContextInput.AdvisoryMessage = $labelResolution.AdvisoryMessage
+    $ContextInput.VersionUpdatePlan = Get-NovaVersionUpdatePlan -ProjectInfo $ContextInput.ProjectInfo -Label $labelResolution.EffectiveLabel -PreviewRelease:$PreviewRelease
 }
 
 function Assert-NovaVersionBumpInferenceAvailability {
@@ -25,23 +37,29 @@ function Assert-NovaVersionBumpInferenceAvailability {
         [switch]$OverrideWarningRequested
     )
 
-    if ($CommitMessages.Count -gt 0) {
-        return
-    }
-
-    if (Test-GitRepositoryIsAvailable -ProjectRoot $ProjectRoot) {
+    if ($CommitMessages.Count -gt 0 -or (Test-GitRepositoryIsAvailable -ProjectRoot $ProjectRoot)) {
         return
     }
 
     $message = Get-NovaVersionBumpInferenceUnavailableMessage
     Write-Warning $message
+    Resolve-NovaVersionBumpInferenceUnavailable -Message $message -ProjectRoot $ProjectRoot -OverrideWarningRequested:$OverrideWarningRequested
+}
+
+function Resolve-NovaVersionBumpInferenceUnavailable {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Message,
+        [Parameter(Mandatory)][string]$ProjectRoot,
+        [switch]$OverrideWarningRequested
+    )
 
     if ($OverrideWarningRequested) {
         Write-Verbose 'Continuing version bump because OverrideWarning was specified and Git-based bump inference is unavailable.'
         return
     }
 
-    Stop-NovaOperation -Message $message -ErrorId 'Nova.Workflow.VersionBumpInferenceUnavailable' -Category InvalidOperation -TargetObject $ProjectRoot
+    Stop-NovaOperation -Message $Message -ErrorId 'Nova.Workflow.VersionBumpInferenceUnavailable' -Category InvalidOperation -TargetObject $ProjectRoot
 }
 
 function Get-NovaVersionBumpInferenceUnavailableMessage {
@@ -60,25 +78,31 @@ function Get-NovaVersionUpdateLabelResolution {
         [switch]$PreviewRelease
     )
 
-    $effectiveLabel = $Label
-    $advisoryMessage = $null
     $currentVersion = Get-NovaCurrentVersionForUpdatePlan -ProjectInfo $ProjectInfo
-    if (Test-NovaVersionUpdateUsesPreviewPatchFallback -CurrentVersion $currentVersion -PreviewRelease:$PreviewRelease) {
-        $effectiveLabel = 'Patch'
-    }
-
-    if (Test-NovaVersionUpdateUsesInitialDevelopmentAdvisory -CurrentVersion $currentVersion -PreviewRelease:$PreviewRelease) {
-        $advisoryMessage = Get-NovaInitialDevelopmentVersioningMessage
-    }
-
-    if (Test-NovaVersionUpdateUsesMajorZeroFallback -CurrentVersion $currentVersion -Label $Label -PreviewRelease:$PreviewRelease) {
-        $effectiveLabel = 'Minor'
-    }
+    $effectiveLabel = Get-NovaVersionUpdateEffectiveLabelForResolution -CurrentVersion $currentVersion -Label $Label -PreviewRelease:$PreviewRelease
+    $hasAdvisory = Test-NovaVersionUpdateUsesInitialDevelopmentAdvisory -CurrentVersion $currentVersion -PreviewRelease:$PreviewRelease
 
     return [pscustomobject]@{
         EffectiveLabel = $effectiveLabel
-        AdvisoryMessage = $advisoryMessage
+        AdvisoryMessage = if ($hasAdvisory) {Get-NovaInitialDevelopmentVersioningMessage}
     }
+}
+
+function Get-NovaVersionUpdateEffectiveLabelForResolution {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)][semver]$CurrentVersion,
+        [Parameter(Mandatory)][string]$Label,
+        [switch]$PreviewRelease
+    )
+
+    $useMinor = Test-NovaVersionUpdateUsesMajorZeroFallback -CurrentVersion $CurrentVersion -Label $Label -PreviewRelease:$PreviewRelease
+    if ($useMinor) {return 'Minor'}
+    $usePatch = Test-NovaVersionUpdateUsesPreviewPatchFallback -CurrentVersion $CurrentVersion -PreviewRelease:$PreviewRelease
+    if ($usePatch) {return 'Patch'}
+
+    return $Label
 }
 
 function Test-NovaVersionUpdateUsesPreviewPatchFallback {
@@ -120,11 +144,7 @@ function Test-NovaVersionUpdateUsesMajorZeroFallback {
         [switch]$PreviewRelease
     )
 
-    if ($PreviewRelease) {
-        return $false
-    }
-
-    if ($Label -ne 'Major') {
+    if ($PreviewRelease -or $Label -ne 'Major') {
         return $false
     }
 
@@ -142,30 +162,43 @@ function Get-NovaInitialDevelopmentVersioningMessage {
 function Get-NovaVersionUpdateWorkflowContextObject {
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory)][string]$ProjectRoot,
-        [Parameter(Mandatory)][pscustomobject]$ProjectInfo,
-        [AllowEmptyCollection()][string[]]$CommitMessages = @(),
-        [Parameter(Mandatory)][string]$Label,
-        [Parameter(Mandatory)][string]$EffectiveLabel,
-        [AllowEmptyString()][string]$AdvisoryMessage,
-        [Parameter(Mandatory)][pscustomobject]$VersionUpdatePlan,
+        [Parameter(Mandatory)][hashtable]$ContextInput,
         [switch]$PreviewRelease,
         [switch]$ContinuousIntegrationRequested
     )
 
-    return [pscustomobject]@{
-        ProjectRoot = $ProjectRoot
-        ProjectInfo = $ProjectInfo
-        CommitMessages = $CommitMessages
-        CommitCount = $CommitMessages.Count
-        Label = $Label
-        EffectiveLabel = $EffectiveLabel
-        AdvisoryMessage = $AdvisoryMessage
-        PreviewRelease = [bool]$PreviewRelease
-        ContinuousIntegrationRequested = [bool]$ContinuousIntegrationRequested
-        Target = [System.IO.Path]::GetFileName($ProjectInfo.ProjectJSON)
-        Action = "Update module version using $Label release label"
-        PreviousVersion = $ProjectInfo.Version
-        NewVersion = $VersionUpdatePlan.NewVersion.ToString()
+    $context = Get-NovaVersionUpdateWorkflowContextIdentity -ContextInput $ContextInput
+    $context.PreviewRelease = [bool]$PreviewRelease
+    $context.ContinuousIntegrationRequested = [bool]$ContinuousIntegrationRequested
+
+    return [pscustomobject]$context
+}
+
+function Get-NovaVersionUpdateWorkflowContextIdentity {
+    [CmdletBinding()]
+    [OutputType([System.Collections.Specialized.OrderedDictionary])]
+    param([Parameter(Mandatory)][hashtable]$ContextInput)
+
+    $context = Get-NovaVersionUpdateWorkflowContextSource -ContextInput $ContextInput
+    $projectInfo = $ContextInput.ProjectInfo
+    $context.Target = [System.IO.Path]::GetFileName($projectInfo.ProjectJSON)
+    $context.Action = "Update module version using $($ContextInput.Label) release label"
+    $context.PreviousVersion = $projectInfo.Version
+    $context.NewVersion = $ContextInput.VersionUpdatePlan.NewVersion.ToString()
+
+    return $context
+}
+
+function Get-NovaVersionUpdateWorkflowContextSource {
+    [CmdletBinding()]
+    [OutputType([System.Collections.Specialized.OrderedDictionary])]
+    param([Parameter(Mandatory)][hashtable]$ContextInput)
+
+    $commitMessages = @($ContextInput.CommitMessages)
+    $context = [ordered]@{CommitMessages = $commitMessages; CommitCount = $commitMessages.Count}
+    foreach ($name in 'ProjectRoot', 'ProjectInfo', 'Label', 'EffectiveLabel', 'AdvisoryMessage') {
+        $context[$name] = $ContextInput[$name]
     }
+
+    return $context
 }

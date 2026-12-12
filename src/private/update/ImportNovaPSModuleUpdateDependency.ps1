@@ -22,25 +22,29 @@ function Test-NovaPSModuleUpdateInstalled {
     return $installed.Count -gt 0
 }
 
-function Install-NovaPSModuleUpdateDependency {
+function Assert-NovaPSModuleUpdateInstallConfirmed {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSShouldProcess', '', Justification = 'ShouldProcess is delegated to the calling public cmdlet so -WhatIf and -Confirm apply to the whole self-update.')]
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][object]$Cmdlet,
-        [Parameter(Mandatory)][version]$MinimumVersion
-    )
+    param([Parameter(Mandatory)][object]$Cmdlet, [Parameter(Mandatory)][version]$MinimumVersion)
 
-    $errorId = 'Nova.Dependency.PSModuleUpdateUnavailable'
-    if (-not $Cmdlet.ShouldProcess('PSModuleUpdate', "Install PSModuleUpdate $MinimumVersion or later from PSGallery for the current user")) {
-        Stop-NovaOperation -Message (Get-NovaPSModuleUpdateUnavailableMessage -MinimumVersion $MinimumVersion) -ErrorId $errorId -Category NotInstalled -TargetObject 'PSModuleUpdate'
+    if ($Cmdlet.ShouldProcess('PSModuleUpdate', "Install PSModuleUpdate $MinimumVersion or later from PSGallery for the current user")) {
+        return
     }
 
+    Stop-NovaOperation -Message (Get-NovaPSModuleUpdateUnavailableMessage -MinimumVersion $MinimumVersion) -ErrorId 'Nova.Dependency.PSModuleUpdateUnavailable' -Category NotInstalled -TargetObject 'PSModuleUpdate'
+}
+
+function Install-NovaPSModuleUpdateDependency {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][object]$Cmdlet, [Parameter(Mandatory)][version]$MinimumVersion)
+
+    Assert-NovaPSModuleUpdateInstallConfirmed -Cmdlet $Cmdlet -MinimumVersion $MinimumVersion
     Write-Message "Installing PSModuleUpdate $MinimumVersion or later, which NovaModuleTools uses to update itself."
     try {
         Install-PSResource -Name PSModuleUpdate -Version "[$MinimumVersion,)" -Repository PSGallery -Scope CurrentUser -TrustRepository -Quiet -ErrorAction Stop
     } catch {
         $message = Get-NovaPSModuleUpdateUnavailableMessage -MinimumVersion $MinimumVersion -FailureDetail $_.Exception.Message
-        Stop-NovaOperation -Message $message -ErrorId $errorId -Category NotInstalled -TargetObject 'PSModuleUpdate'
+        Stop-NovaOperation -Message $message -ErrorId 'Nova.Dependency.PSModuleUpdateUnavailable' -Category NotInstalled -TargetObject 'PSModuleUpdate'
     }
 }
 

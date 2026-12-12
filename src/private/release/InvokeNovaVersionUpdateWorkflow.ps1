@@ -6,24 +6,36 @@ function Invoke-NovaVersionUpdateWorkflow {
         [switch]$WhatIfEnabled
     )
 
-    $versionWriteResult = $null
+    $versionWriteResult = if ($ShouldRun) {Invoke-NovaVersionUpdateWrite -WorkflowContext $WorkflowContext}
+    $wasApplied = Test-NovaVersionUpdateWasApplied -VersionWriteResult $versionWriteResult
+    return Get-NovaVersionUpdateResult -WorkflowContext $WorkflowContext -Applied:$wasApplied -Previewed:$WhatIfEnabled -Cancelled:(-not ($ShouldRun -or $WhatIfEnabled))
+}
+
+function Test-NovaVersionUpdateWasApplied {
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param(
+        $VersionWriteResult
+    )
+
+    return $null -ne $VersionWriteResult -and [bool]$VersionWriteResult.Applied
+}
+
+function Invoke-NovaVersionUpdateWrite {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$WorkflowContext
+    )
+
     $progressActivity = 'Updating Nova module version'
     try {
-        if ($ShouldRun) {
-            $versionWriteResult = Invoke-NovaVersionUpdateWorkflowStep -Activity $progressActivity -Status (Get-NovaVersionUpdateApplyStatus -WorkflowContext $WorkflowContext) -PercentComplete 80 -Action {
-                Set-NovaModuleVersion -ProjectInfo $WorkflowContext.ProjectInfo -Label (Get-NovaVersionUpdateEffectiveLabel -WorkflowContext $WorkflowContext) -PreviewRelease:$WorkflowContext.PreviewRelease -Confirm:$false
-            }
+        return Invoke-NovaVersionUpdateWorkflowStep -Activity $progressActivity -Status (Get-NovaVersionUpdateApplyStatus -WorkflowContext $WorkflowContext) -PercentComplete 80 -Action {
+            Set-NovaModuleVersion -ProjectInfo $WorkflowContext.ProjectInfo -Label (Get-NovaVersionUpdateEffectiveLabel -WorkflowContext $WorkflowContext) -PreviewRelease:$WorkflowContext.PreviewRelease -Confirm:$false
         }
     }
     finally {
-        if ($ShouldRun) {
-            Write-Progress -Activity $progressActivity -Completed
-        }
+        Write-Progress -Activity $progressActivity -Completed
     }
-
-    $wasApplied = $null -ne $versionWriteResult -and $versionWriteResult.Applied
-    $wasCancelled = (-not $ShouldRun) -and (-not $WhatIfEnabled)
-    return Get-NovaVersionUpdateResult -WorkflowContext $WorkflowContext -Applied:$wasApplied -Previewed:$WhatIfEnabled -Cancelled:$wasCancelled
 }
 
 function Invoke-NovaVersionUpdateWorkflowStep {
@@ -73,19 +85,29 @@ function Get-NovaVersionUpdateResult {
         [switch]$Cancelled
     )
 
-    return [pscustomobject]@{
-        PreviousVersion = Get-NovaVersionUpdateWorkflowPropertyValue -WorkflowContext $WorkflowContext -Name 'PreviousVersion'
-        NewVersion = Get-NovaVersionUpdateWorkflowPropertyValue -WorkflowContext $WorkflowContext -Name 'NewVersion'
-        Label = Get-NovaVersionUpdateWorkflowPropertyValue -WorkflowContext $WorkflowContext -Name 'Label'
-        EffectiveLabel = Get-NovaVersionUpdateEffectiveLabel -WorkflowContext $WorkflowContext
-        AdvisoryMessage = Get-NovaVersionUpdateAdvisoryMessage -WorkflowContext $WorkflowContext
-        CommitCount = Get-NovaVersionUpdateWorkflowPropertyValue -WorkflowContext $WorkflowContext -Name 'CommitCount'
-        ProjectFile = Get-NovaVersionUpdateProjectFile -WorkflowContext $WorkflowContext
-        Target = Get-NovaVersionUpdateTarget -WorkflowContext $WorkflowContext
-        Applied = [bool]$Applied
-        Previewed = [bool]$Previewed
-        Cancelled = [bool]$Cancelled
+    $result = Get-NovaVersionUpdateResultDescriptor -WorkflowContext $WorkflowContext
+    $result.Applied = [bool]$Applied
+    $result.Previewed = [bool]$Previewed
+    $result.Cancelled = [bool]$Cancelled
+    return [pscustomobject]$result
+}
+
+function Get-NovaVersionUpdateResultDescriptor {
+    [CmdletBinding()]
+    [OutputType([System.Collections.Specialized.OrderedDictionary])]
+    param([Parameter(Mandatory)][pscustomobject]$WorkflowContext)
+
+    $result = [ordered]@{}
+    foreach ($name in 'PreviousVersion', 'NewVersion', 'Label') {
+        $result[$name] = Get-NovaVersionUpdateWorkflowPropertyValue -WorkflowContext $WorkflowContext -Name $name
     }
+
+    $result.EffectiveLabel = Get-NovaVersionUpdateEffectiveLabel -WorkflowContext $WorkflowContext
+    $result.AdvisoryMessage = Get-NovaVersionUpdateAdvisoryMessage -WorkflowContext $WorkflowContext
+    $result.CommitCount = Get-NovaVersionUpdateWorkflowPropertyValue -WorkflowContext $WorkflowContext -Name 'CommitCount'
+    $result.ProjectFile = Get-NovaVersionUpdateProjectFile -WorkflowContext $WorkflowContext
+    $result.Target = Get-NovaVersionUpdateTarget -WorkflowContext $WorkflowContext
+    return $result
 }
 
 function Get-NovaVersionUpdateAdvisoryMessage {

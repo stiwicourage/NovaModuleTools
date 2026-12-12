@@ -10,28 +10,35 @@ function Get-NovaVersionPartForLabel {
         return Get-NovaVersionPartObject -CurrentVersion $CurrentVersion
     }
 
+    return Get-NovaIncrementedVersionPart -CurrentVersion $CurrentVersion -Label $Label
+}
+
+function Get-NovaIncrementedVersionPart {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][semver]$CurrentVersion,
+        [Parameter(Mandatory)][string]$Label
+    )
+
     switch ($Label) {
-        'Major' {
-            return [pscustomobject]@{
-                Major = $CurrentVersion.Major + 1
-                Minor = 0
-                Patch = 0
-            }
-        }
-        'Minor' {
-            return [pscustomobject]@{
-                Major = $CurrentVersion.Major
-                Minor = $CurrentVersion.Minor + 1
-                Patch = 0
-            }
-        }
-        default {
-            return [pscustomobject]@{
-                Major = $CurrentVersion.Major
-                Minor = $CurrentVersion.Minor
-                Patch = $CurrentVersion.Patch + 1
-            }
-        }
+        'Major' {return Get-NovaVersionPart -Major ($CurrentVersion.Major + 1) -Minor 0 -Patch 0}
+        'Minor' {return Get-NovaVersionPart -Major $CurrentVersion.Major -Minor ($CurrentVersion.Minor + 1) -Patch 0}
+        default {return Get-NovaVersionPart -Major $CurrentVersion.Major -Minor $CurrentVersion.Minor -Patch ($CurrentVersion.Patch + 1)}
+    }
+}
+
+function Get-NovaVersionPart {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][int]$Major,
+        [Parameter(Mandatory)][int]$Minor,
+        [Parameter(Mandatory)][int]$Patch
+    )
+
+    return [pscustomobject]@{
+        Major = $Major
+        Minor = $Minor
+        Patch = $Patch
     }
 }
 
@@ -74,9 +81,5 @@ function Get-NovaVersionPartObject {
         [Parameter(Mandatory)][semver]$CurrentVersion
     )
 
-    return [pscustomobject]@{
-        Major = $CurrentVersion.Major
-        Minor = $CurrentVersion.Minor
-        Patch = $CurrentVersion.Patch
-    }
+    return Get-NovaVersionPart -Major $CurrentVersion.Major -Minor $CurrentVersion.Minor -Patch $CurrentVersion.Patch
 }

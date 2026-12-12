@@ -1,27 +1,15 @@
 function Get-ProjectScriptFile {
     [CmdletBinding()]
     [OutputType([object[]])]
-    param(
-        [Parameter(Mandatory)][pscustomobject]$ProjectInfo
-    )
+    param([Parameter(Mandatory)][pscustomobject]$ProjectInfo)
 
     $recurse = [bool]$ProjectInfo.BuildRecursiveFolders
-
-    $ordered = New-Object 'System.Collections.Generic.List[System.IO.FileInfo]'
-
     $root = $ProjectInfo.ProjectRoot
+    $directoryList = @(
+        @{Directory = $ProjectInfo.ClassesDir; Recurse = $recurse}
+        @{Directory = $ProjectInfo.PublicDir; Recurse = $false}
+        @{Directory = $ProjectInfo.PrivateDir; Recurse = $recurse}
+    )
 
-    foreach ($f in (Get-OrderedScriptFileForDirectory -Directory $ProjectInfo.ClassesDir -ProjectRoot $root -Recurse:$recurse)) {
-        $ordered.Add($f)
-    }
-
-    foreach ($f in (Get-OrderedScriptFileForDirectory -Directory $ProjectInfo.PublicDir -ProjectRoot $root -Recurse:$false)) {
-        $ordered.Add($f)
-    }
-
-    foreach ($f in (Get-OrderedScriptFileForDirectory -Directory $ProjectInfo.PrivateDir -ProjectRoot $root -Recurse:$recurse)) {
-        $ordered.Add($f)
-    }
-
-    return @($ordered)
+    return @($directoryList | ForEach-Object {Get-OrderedScriptFileForDirectory -Directory $_.Directory -ProjectRoot $root -Recurse:$_.Recurse})
 }

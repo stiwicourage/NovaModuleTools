@@ -1,68 +1,64 @@
+function Add-NovaPackageIdentityDefault {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][System.Collections.IDictionary]$PackageSettings, [Parameter(Mandatory)][hashtable]$ProjectData, [Parameter(Mandatory)][hashtable]$ManifestSettings)
+
+    Set-NovaPackageSettingDefault -PackageSettings $PackageSettings -Name 'Id' -Value $ProjectData['ProjectName'] -TreatWhitespaceAsMissing
+    Set-NovaPackageSettingDefault -PackageSettings $PackageSettings -Name 'PackageFileName' -Value "$( $PackageSettings['Id'] ).$( $ProjectData['Version'] ).nupkg" -TreatWhitespaceAsMissing
+    Set-NovaPackageSettingDefault -PackageSettings $PackageSettings -Name 'AddVersionToFileName' -Value $false
+    Set-NovaPackageSettingDefault -PackageSettings $PackageSettings -Name 'FileNamePattern' -Value "$( $PackageSettings['Id'] )*" -TreatWhitespaceAsMissing
+    Set-NovaPackageSettingDefault -PackageSettings $PackageSettings -Name 'Authors' -Value $ManifestSettings['Author']
+    Set-NovaPackageSettingDefault -PackageSettings $PackageSettings -Name 'Description' -Value $ProjectData['Description'] -TreatWhitespaceAsMissing
+}
+
+function Add-NovaPackageUploadDefault {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][System.Collections.IDictionary]$PackageSettings)
+
+    Set-NovaPackageSettingDefault -PackageSettings $PackageSettings -Name 'Latest' -Value 'never'
+    Set-NovaPackageSettingDefault -PackageSettings $PackageSettings -Name 'Repositories' -Value @()
+    Set-NovaPackageSettingDefault -PackageSettings $PackageSettings -Name 'Headers' -Value ([ordered]@{})
+    Set-NovaPackageSettingDefault -PackageSettings $PackageSettings -Name 'Auth' -Value ([ordered]@{})
+}
+
 function Get-NovaResolvedProjectPackageSettings {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Package settings is the domain term represented by this resolver.')]
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][hashtable]$ProjectData,
-        [Parameter(Mandatory)][hashtable]$ManifestSettings,
-        [Parameter(Mandatory)][string]$ProjectRoot
-    )
+    param([Parameter(Mandatory)][hashtable]$ProjectData, [Parameter(Mandatory)][hashtable]$ManifestSettings, [Parameter(Mandatory)][string]$ProjectRoot)
 
     $packageSettings = Get-NovaProjectPackageSettingsTable -ProjectData $ProjectData
     $packageSettings['Types'] = @(Get-NovaResolvedProjectPackageTypeList -PackageSettings $packageSettings)
     $packageSettings['OutputDirectory'] = Get-NovaResolvedProjectPackageOutputDirectorySettings -PackageSettings $packageSettings -ProjectRoot $ProjectRoot
-    Set-NovaPackageSettingDefault -PackageSettings $packageSettings -Name 'Id' -Value $ProjectData['ProjectName'] -TreatWhitespaceAsMissing
+    Add-NovaPackageIdentityDefault -PackageSettings $packageSettings -ProjectData $ProjectData -ManifestSettings $ManifestSettings
+    Add-NovaPackageUploadDefault -PackageSettings $packageSettings
 
-    Set-NovaPackageSettingDefault -PackageSettings $packageSettings -Name 'PackageFileName' -Value "$( $packageSettings['Id'] ).$( $ProjectData['Version'] ).nupkg" -TreatWhitespaceAsMissing
-    Set-NovaPackageSettingDefault -PackageSettings $packageSettings -Name 'AddVersionToFileName' -Value $false
-    Set-NovaPackageSettingDefault -PackageSettings $packageSettings -Name 'FileNamePattern' -Value "$( $packageSettings['Id'] )*" -TreatWhitespaceAsMissing
-    Set-NovaPackageSettingDefault -PackageSettings $packageSettings -Name 'Authors' -Value $ManifestSettings['Author']
-    Set-NovaPackageSettingDefault -PackageSettings $packageSettings -Name 'Description' -Value $ProjectData['Description'] -TreatWhitespaceAsMissing
-    Set-NovaPackageSettingDefault -PackageSettings $packageSettings -Name 'Latest' -Value 'never'
-    Set-NovaPackageSettingDefault -PackageSettings $packageSettings -Name 'Repositories' -Value @()
-    Set-NovaPackageSettingDefault -PackageSettings $packageSettings -Name 'Headers' -Value ([ordered]@{})
-    Set-NovaPackageSettingDefault -PackageSettings $packageSettings -Name 'Auth' -Value ([ordered]@{})
-
-    $packageSettings['Latest'] = ConvertTo-NovaPackageLatestPolicy -Value $packageSettings['Latest']
-    $packageSettings['AddVersionToFileName'] = [bool]$packageSettings['AddVersionToFileName']
-    $packageSettings['Repositories'] = @($packageSettings['Repositories'])
-    $packageSettings['Headers'] = [ordered]@{} + $packageSettings['Headers']
-    $packageSettings['Auth'] = [ordered]@{} + $packageSettings['Auth']
-
+    Complete-NovaPackageSettingValue -PackageSettings $packageSettings
     return $packageSettings
+}
+
+function Complete-NovaPackageSettingValue {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][System.Collections.IDictionary]$PackageSettings)
+
+    $PackageSettings['Latest'] = ConvertTo-NovaPackageLatestPolicy -Value $PackageSettings['Latest']
+    $PackageSettings['AddVersionToFileName'] = [bool]$PackageSettings['AddVersionToFileName']
+    $PackageSettings['Repositories'] = @($PackageSettings['Repositories'])
+    $PackageSettings['Headers'] = [ordered]@{} + $PackageSettings['Headers']
+    $PackageSettings['Auth'] = [ordered]@{} + $PackageSettings['Auth']
 }
 
 function ConvertTo-NovaPackageLatestPolicy {
     [CmdletBinding()]
     [OutputType([string])]
-    param(
-        [AllowNull()]$Value
-    )
-
-    if ($null -eq $Value) {
-        return 'never'
-    }
+    param([AllowNull()]$Value)
 
     if ($Value -is [bool]) {
         Stop-NovaOperation -Message "true/false is no longer a valid Package.Latest value. Use 'always' or 'never' instead." -ErrorId 'Nova.Validation.InvalidPackageLatestPolicy' -Category InvalidData -TargetObject $Value
     }
 
-    $policy = "$Value".Trim()
-    if ( [string]::IsNullOrWhiteSpace($policy)) {
-        return 'never'
+    $policy = "$Value".Trim().ToLowerInvariant()
+    if ($policy -in @('', 'never', 'stable', 'always')) {
+        return [string]::IsNullOrEmpty($policy) ? 'never' : $policy
     }
 
-    switch -Regex ($policy) {
-        '^(?i)never$' {
-            return 'never'
-        }
-        '^(?i)stable$' {
-            return 'stable'
-        }
-        '^(?i)always$' {
-            return 'always'
-        }
-        default {
-            Stop-NovaOperation -Message "Invalid project.json Package.Latest value: $Value. Use one of: 'never', 'stable', 'always'." -ErrorId 'Nova.Validation.InvalidPackageLatestPolicy' -Category InvalidData -TargetObject $Value
-        }
-    }
+    Stop-NovaOperation -Message "Invalid project.json Package.Latest value: $Value. Use one of: 'never', 'stable', 'always'." -ErrorId 'Nova.Validation.InvalidPackageLatestPolicy' -Category InvalidData -TargetObject $Value
 }

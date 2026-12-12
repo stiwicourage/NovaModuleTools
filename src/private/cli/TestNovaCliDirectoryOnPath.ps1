@@ -1,21 +1,12 @@
 function Test-NovaCliDirectoryOnPath {
     [CmdletBinding()]
     [OutputType([bool])]
-    param(
-        [Parameter(Mandatory)][string]$Directory
-    )
+    param([Parameter(Mandatory)][string]$Directory)
 
     $resolvedDirectory = [System.IO.Path]::GetFullPath($Directory)
     $pathValue = Get-NovaEnvironmentVariableValue -Name 'PATH'
-    foreach ($entry in @($pathValue -split [regex]::Escape([string][System.IO.Path]::PathSeparator))) {
-        if ( [string]::IsNullOrWhiteSpace($entry)) {
-            continue
-        }
+    $entries = @($pathValue -split [regex]::Escape([string][System.IO.Path]::PathSeparator))
+    $match = $entries | Where-Object {-not [string]::IsNullOrWhiteSpace($_) -and [System.IO.Path]::GetFullPath($_) -eq $resolvedDirectory} | Select-Object -First 1
 
-        if ([System.IO.Path]::GetFullPath($entry) -eq $resolvedDirectory) {
-            return $true
-        }
-    }
-
-    return $false
+    return $null -ne $match
 }

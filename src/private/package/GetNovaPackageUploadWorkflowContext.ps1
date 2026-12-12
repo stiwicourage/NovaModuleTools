@@ -1,21 +1,9 @@
 function Get-NovaPackageUploadWorkflowContext {
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][hashtable]$BoundParameters,
-        [pscustomobject]$ProjectInfo,
-        [pscustomobject]$UploadOption
-    )
+    param([Parameter(Mandatory)][hashtable]$BoundParameters, [pscustomobject]$ProjectInfo, [pscustomobject]$UploadOption)
 
-    $resolvedProjectInfo = if ($null -ne $ProjectInfo) {
-        $ProjectInfo
-    } else {
-        Get-NovaProjectInfo
-    }
-    $resolvedUploadOption = if ($null -ne $UploadOption) {
-        $UploadOption
-    } else {
-        New-NovaPackageUploadOption -BoundParameters $BoundParameters
-    }
+    $resolvedProjectInfo = $ProjectInfo ?? (Get-NovaProjectInfo)
+    $resolvedUploadOption = $UploadOption ?? (New-NovaPackageUploadOption -BoundParameters $BoundParameters)
 
     $uploadArtifactList = @(Resolve-NovaPackageUploadInvocation -ProjectInfo $resolvedProjectInfo -UploadOption $resolvedUploadOption)
 

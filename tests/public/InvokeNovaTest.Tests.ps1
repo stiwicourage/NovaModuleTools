@@ -1,6 +1,8 @@
 BeforeAll {
     $projectRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
     . (Join-Path $projectRoot 'src/public/InvokeNovaTest.ps1')
+    . (Join-Path $projectRoot 'src/private/quality/GetNovaPublicTestOption.ps1')
+    . (Join-Path $projectRoot 'src/private/quality/GetNovaUnitTestDynamicParameterDictionary.ps1')
 
     function Get-NovaDynamicOverrideWarningParameterDictionary {
         $dictionary = [System.Management.Automation.RuntimeDefinedParameterDictionary]::new()

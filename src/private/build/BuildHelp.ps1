@@ -1,25 +1,20 @@
 function Build-Help {
     [CmdletBinding()]
-    param(
-        [pscustomobject]$ProjectInfo
-    )
+    param([pscustomobject]$ProjectInfo)
+
     Write-Verbose 'Running Help update'
 
     $data = Get-NovaBuildProjectInfo -ProjectInfo $ProjectInfo
     $helpMarkdownFiles = @(Get-NovaHelpMarkdownItem -BuildProjectInfo $data)
-
     if (-not $helpMarkdownFiles) {
         return
     }
 
     Assert-NovaPlatyPSAvailable
-
     $helpContext = Get-NovaHelpBuildContext -BuildProjectInfo $data -HelpMarkdownFiles $helpMarkdownFiles
-    if (-not $helpContext) {
-        return
+    if ($helpContext) {
+        Export-NovaGeneratedHelp -BuildProjectInfo $data -HelpContext $helpContext
     }
-
-    Export-NovaGeneratedHelp -BuildProjectInfo $data -HelpContext $helpContext
 }
 
 function Get-NovaHelpMarkdownItem {
@@ -40,10 +35,7 @@ function Get-NovaHelpMarkdownItem {
 
 function Get-NovaHelpBuildContext {
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][pscustomobject]$BuildProjectInfo,
-        [Parameter(Mandatory)][System.IO.FileInfo[]]$HelpMarkdownFiles
-    )
+    param([Parameter(Mandatory)][pscustomobject]$BuildProjectInfo, [Parameter(Mandatory)][System.IO.FileInfo[]]$HelpMarkdownFiles)
 
     $commandHelpFiles = @($HelpMarkdownFiles | Measure-PlatyPSMarkdown | Where-Object FileType -Match CommandHelp)
     if (-not $commandHelpFiles) {

@@ -64,16 +64,9 @@ function Get-NovaAgenticCopilotScaffoldPolicy {
 function Get-NovaAgenticCopilotScaffoldAnswerSet {
     [CmdletBinding()]
     [OutputType([System.Collections.Specialized.OrderedDictionary])]
-    param(
-        [Parameter(Mandatory)][pscustomobject]$ProjectInfo,
-        [Parameter(Mandatory)][string]$ShortName
-    )
+    param([Parameter(Mandatory)][pscustomobject]$ProjectInfo, [Parameter(Mandatory)][string]$ShortName)
 
-    $enablePester = if (Test-NovaAgenticCopilotProjectUsesPester -ProjectInfo $ProjectInfo) {
-        'Yes'
-    } else {
-        'No'
-    }
+    $enablePester = (Test-NovaAgenticCopilotProjectUsesPester -ProjectInfo $ProjectInfo) ? 'Yes' : 'No'
 
     return [ordered]@{
         ProjectName = $ProjectInfo.ProjectName
@@ -83,27 +76,33 @@ function Get-NovaAgenticCopilotScaffoldAnswerSet {
     }
 }
 
+function Get-NovaAgenticCopilotScaffoldWorkflowPolicyField {
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param()
+
+    $scaffoldPolicy = Get-NovaAgenticCopilotScaffoldPolicy
+    return @{
+        ManagedOverwritePathList = @($scaffoldPolicy.ManagedOverwritePathList)
+        AddOnlyPathList = @($scaffoldPolicy.AddOnlyPathList)
+        ScaffoldPolicy = $scaffoldPolicy
+    }
+}
+
 function Get-NovaAgenticCopilotScaffoldWorkflowContext {
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][string]$Path,
-        [Parameter(Mandatory)][string]$ShortName,
-        [switch]$OverrideWarningRequested
-    )
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$ShortName, [switch]$OverrideWarningRequested)
 
     $projectInfo = Get-NovaProjectInfo -Path $Path
     Assert-NovaAgenticCopilotShortName -ShortName $ShortName
-    $scaffoldPolicy = Get-NovaAgenticCopilotScaffoldPolicy
+    $policyField = Get-NovaAgenticCopilotScaffoldWorkflowPolicyField
 
-    return [pscustomobject]@{
+    return [pscustomobject]($policyField + @{
         ProjectInfo = $projectInfo
         ProjectRoot = $projectInfo.ProjectRoot
         AnswerSet = Get-NovaAgenticCopilotScaffoldAnswerSet -ProjectInfo $projectInfo -ShortName $ShortName
         OverrideWarningRequested = [bool]$OverrideWarningRequested
-        ManagedOverwritePathList = @($scaffoldPolicy.ManagedOverwritePathList)
-        AddOnlyPathList = @($scaffoldPolicy.AddOnlyPathList)
-        ScaffoldPolicy = $scaffoldPolicy
         Target = $projectInfo.ProjectRoot
         Action = 'Apply Nova Agentic Copilot scaffold'
-    }
+    })
 }

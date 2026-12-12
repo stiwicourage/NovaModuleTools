@@ -17,56 +17,59 @@ function Add-NovaCliDeliveryOption {
 function ConvertFrom-NovaCliArgument {
     [CmdletBinding()]
     [OutputType([hashtable])]
-    param(
-        [string[]]$Arguments,
-        [string[]]$AllowedOptionNameList
-    )
+    param([string[]]$Arguments, [string[]]$AllowedOptionNameList)
 
     $Arguments = ConvertTo-NovaCliArgumentArray -BoundParameters $PSBoundParameters -Arguments $Arguments
-    if ($null -eq $AllowedOptionNameList) {
-        $AllowedOptionNameList = @('Local', 'Repository', 'ModuleDirectoryPath', 'ApiKey', 'SkipTests', 'ContinuousIntegration', 'OverrideWarning')
-    }
-
+    $allowedName = Get-NovaCliDeliveryAllowedOptionName -AllowedOptionNameList $AllowedOptionNameList
+    $specification = Get-NovaCliDeliveryOptionSpecification
     $options = @{}
-    $index = 0
-
-    while ($index -lt $Arguments.Count) {
+    for ($index = 0; $index -lt $Arguments.Count; $index++) {
         $token = $Arguments[$index]
-
-        switch -Regex ($token) {
-            '^(--local|-l)$' {
-                Add-NovaCliDeliveryOption -Options $options -AllowedOptionNameList $AllowedOptionNameList -Option ([pscustomobject]@{Name = 'Local'; Value = $true}) -Token $token
-            }
-            '^(--repository|-r)$' {
-                $value = Get-NovaCliRequiredArgumentValue -Arguments $Arguments -Index ([ref]$index) -OptionName '--repository'
-                Add-NovaCliDeliveryOption -Options $options -AllowedOptionNameList $AllowedOptionNameList -Option ([pscustomobject]@{Name = 'Repository'; Value = $value}) -Token $token
-            }
-            '^(--path|-p)$' {
-                $value = Get-NovaCliRequiredArgumentValue -Arguments $Arguments -Index ([ref]$index) -OptionName '--path'
-                Add-NovaCliDeliveryOption -Options $options -AllowedOptionNameList $AllowedOptionNameList -Option ([pscustomobject]@{Name = 'ModuleDirectoryPath'; Value = $value}) -Token $token
-            }
-            '^(--api-key|-k)$' {
-                $value = Get-NovaCliRequiredArgumentValue -Arguments $Arguments -Index ([ref]$index) -OptionName '--api-key'
-                Add-NovaCliDeliveryOption -Options $options -AllowedOptionNameList $AllowedOptionNameList -Option ([pscustomobject]@{Name = 'ApiKey'; Value = $value}) -Token $token
-            }
-            '^(--skip-tests|-s)$' {
-                Add-NovaCliDeliveryOption -Options $options -AllowedOptionNameList $AllowedOptionNameList -Option ([pscustomobject]@{Name = 'SkipTests'; Value = $true}) -Token $token
-            }
-            '^(--continuous-integration|-i)$' {
-                Add-NovaCliDeliveryOption -Options $options -AllowedOptionNameList $AllowedOptionNameList -Option ([pscustomobject]@{Name = 'ContinuousIntegration'; Value = $true}) -Token $token
-            }
-            '^(--override-warning|-o)$' {
-                Add-NovaCliDeliveryOption -Options $options -AllowedOptionNameList $AllowedOptionNameList -Option ([pscustomobject]@{Name = 'OverrideWarning'; Value = $true}) -Token $token
-            }
-            default {
-                Stop-NovaOperation -Message "Unknown argument: $token" -ErrorId 'Nova.Validation.UnknownCliArgument' -Category InvalidArgument -TargetObject $token
-            }
-        }
-
-        $index++
+        $option = Resolve-NovaCliDeliveryOption -Arguments $Arguments -Index ([ref]$index) -Specification $specification
+        Add-NovaCliDeliveryOption -Options $options -AllowedOptionNameList $allowedName -Option $option -Token $token
     }
 
     return $options
+}
+
+function Get-NovaCliDeliveryAllowedOptionName {
+    [CmdletBinding()]
+    [OutputType([string[]])]
+    param([string[]]$AllowedOptionNameList)
+
+    return $null -eq $AllowedOptionNameList ? @('Local', 'Repository', 'ModuleDirectoryPath', 'ApiKey', 'SkipTests', 'ContinuousIntegration', 'OverrideWarning') : $AllowedOptionNameList
+}
+
+function Get-NovaCliDeliveryOptionSpecification {
+    [CmdletBinding()]
+    [OutputType([object[]])]
+    param()
+
+    return @(
+        [pscustomobject]@{Pattern = '^(--local|-l)$'; Name = 'Local'; OptionName = $null}
+        [pscustomobject]@{Pattern = '^(--repository|-r)$'; Name = 'Repository'; OptionName = '--repository'}
+        [pscustomobject]@{Pattern = '^(--path|-p)$'; Name = 'ModuleDirectoryPath'; OptionName = '--path'}
+        [pscustomobject]@{Pattern = '^(--api-key|-k)$'; Name = 'ApiKey'; OptionName = '--api-key'}
+        [pscustomobject]@{Pattern = '^(--skip-tests|-s)$'; Name = 'SkipTests'; OptionName = $null}
+        [pscustomobject]@{Pattern = '^(--continuous-integration|-i)$'; Name = 'ContinuousIntegration'; OptionName = $null}
+        [pscustomobject]@{Pattern = '^(--override-warning|-o)$'; Name = 'OverrideWarning'; OptionName = $null}
+    )
+}
+
+function Resolve-NovaCliDeliveryOption {
+    [CmdletBinding()]
+    [OutputType([pscustomobject])]
+    param([string[]]$Arguments, [Parameter(Mandatory)][ref]$Index, [Parameter(Mandatory)][object[]]$Specification)
+
+    $token = $Arguments[$Index.Value]
+    $match = $Specification | Where-Object -FilterScript {$token -match $_.Pattern} | Select-Object -First 1
+    if ($null -eq $match) {
+        Stop-NovaOperation -Message "Unknown argument: $token" -ErrorId 'Nova.Validation.UnknownCliArgument' -Category InvalidArgument -TargetObject $token
+    }
+
+    $value = $null -eq $match.OptionName ? $true : (Get-NovaCliRequiredArgumentValue -Arguments $Arguments -Index $Index -OptionName $match.OptionName)
+
+    return [pscustomobject]@{Name = $match.Name; Value = $value}
 }
 
 function ConvertFrom-NovaPackageCliArgument {

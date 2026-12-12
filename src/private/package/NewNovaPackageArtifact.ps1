@@ -1,16 +1,20 @@
 function New-NovaPackageArtifact {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'New-NovaModulePackage performs the user-facing ShouldProcess confirmation before calling this internal helper.')]
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][pscustomobject]$ProjectInfo,
-        [Parameter(Mandatory)][pscustomobject]$PackageMetadata,
-        [switch]$OutputDirectoryReady
-    )
+    param([Parameter(Mandatory)][pscustomobject]$ProjectInfo, [Parameter(Mandatory)][pscustomobject]$PackageMetadata, [switch]$OutputDirectoryReady)
 
     Assert-NovaPackageMetadata -PackageMetadata $PackageMetadata
     if (-not $OutputDirectoryReady) {
         Initialize-NovaPackageOutputDirectory -ProjectInfo $ProjectInfo -PackageMetadata $PackageMetadata
     }
+
+    Invoke-NovaPackageArtifactBuild -ProjectInfo $ProjectInfo -PackageMetadata $PackageMetadata
+    return Get-NovaPackageArtifactResult -ProjectInfo $ProjectInfo -PackageMetadata $PackageMetadata
+}
+
+function Invoke-NovaPackageArtifactBuild {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][pscustomobject]$ProjectInfo, [Parameter(Mandatory)][pscustomobject]$PackageMetadata)
 
     switch ($PackageMetadata.Type) {
         'NuGet' {
@@ -23,6 +27,11 @@ function New-NovaPackageArtifact {
             Stop-NovaOperation -Message "Unsupported package type: $( $PackageMetadata.Type )" -ErrorId 'Nova.Validation.UnsupportedPackageArtifactType' -Category InvalidArgument -TargetObject $PackageMetadata.Type
         }
     }
+}
+
+function Get-NovaPackageArtifactResult {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][pscustomobject]$ProjectInfo, [Parameter(Mandatory)][pscustomobject]$PackageMetadata)
 
     return [pscustomobject]@{
         Type = $PackageMetadata.Type

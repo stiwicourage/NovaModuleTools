@@ -1,18 +1,15 @@
 function Get-ExampleConfigurationPath {
     [CmdletBinding()]
-    param(
-        [string]$BasePath = $PSScriptRoot
-    )
+    param([string]$BasePath = $PSScriptRoot)
 
     $candidatePathList = @(
         [System.IO.Path]::GetFullPath((Join-Path $BasePath 'resources/greeting-config.json'))
         [System.IO.Path]::GetFullPath((Join-Path $BasePath '../resources/greeting-config.json'))
     ) | Select-Object -Unique
 
-    foreach ($candidatePath in $candidatePathList) {
-        if (Test-Path -LiteralPath $candidatePath) {
-            return $candidatePath
-        }
+    $existingPath = $candidatePathList | Where-Object {Test-Path -LiteralPath $_} | Select-Object -First 1
+    if ($existingPath) {
+        return $existingPath
     }
 
     Stop-NovaOperation -Message "Example configuration not found. Checked: $( $candidatePathList -join ', ' )" -ErrorId 'Nova.Environment.ExampleConfigurationNotFound' -Category ObjectNotFound -TargetObject 'resources/greeting-config.json'

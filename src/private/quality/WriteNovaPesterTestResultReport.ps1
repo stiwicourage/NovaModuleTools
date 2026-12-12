@@ -1,34 +1,39 @@
 function Write-NovaPesterTestResultReport {
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][object]$TestResult,
-        [Parameter(Mandatory)][string]$OutputPath,
-        [string]$TestSuiteName = 'NovaModuleTools'
-    )
+    param([Parameter(Mandatory)][object]$TestResult, [Parameter(Mandatory)][string]$OutputPath, [string]$TestSuiteName = 'NovaModuleTools')
 
-    $tests = @($TestResult.Tests)
-    $counts = [ordered]@{
-        Total = $tests.Count
-        Passed = @($tests | Where-Object Result -eq 'Passed').Count
-        Failed = @($tests | Where-Object Result -eq 'Failed').Count
-        Skipped = @($tests | Where-Object Result -eq 'Skipped').Count
-        Inconclusive = @($tests | Where-Object Result -eq 'Inconclusive').Count
-    }
-
-    $report = @"
-<?xml version="1.0" encoding="utf-8"?>
-<test-results name="$TestSuiteName" total="$( $counts.Total )" errors="0" failures="$( $counts.Failed )" inconclusive="$( $counts.Inconclusive )" skipped="$( $counts.Skipped )">
-  <test-suite name="$TestSuiteName" executed="True" result="$( if ($counts.Failed -eq 0) {
-        'Success'
-    } else {
-        'Failure'
-    } )" success="$( if ($counts.Failed -eq 0) {
-        'True'
-    } else {
-        'False'
-    } )" total="$( $counts.Total )" passed="$( $counts.Passed )" failed="$( $counts.Failed )" inconclusive="$( $counts.Inconclusive )" skipped="$( $counts.Skipped )" />
-</test-results>
-"@
+    $counts = Get-NovaPesterTestResultCount -Test @($TestResult.Tests)
+    $report = Get-NovaPesterTestResultReportXml -Count $counts -TestSuiteName $TestSuiteName
 
     Set-Content -LiteralPath $OutputPath -Value $report -Encoding utf8
+}
+
+function Get-NovaPesterTestResultCount {
+    [CmdletBinding()]
+    [OutputType([System.Collections.Specialized.OrderedDictionary])]
+    param([AllowEmptyCollection()][object[]]$Test)
+
+    $counts = [ordered]@{Total = $Test.Count}
+    foreach ($result in 'Passed', 'Failed', 'Skipped', 'Inconclusive') {
+        $counts[$result] = @($Test | Where-Object Result -eq $result).Count
+    }
+
+    return $counts
+}
+
+function Get-NovaPesterTestResultReportXml {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][System.Collections.IDictionary]$Count, [Parameter(Mandatory)][string]$TestSuiteName)
+
+    $isSuccess = $Count.Failed -eq 0
+    $result = $isSuccess ? 'Success' : 'Failure'
+    $success = $isSuccess ? 'True' : 'False'
+
+    return @"
+<?xml version="1.0" encoding="utf-8"?>
+<test-results name="$TestSuiteName" total="$( $Count.Total )" errors="0" failures="$( $Count.Failed )" inconclusive="$( $Count.Inconclusive )" skipped="$( $Count.Skipped )">
+  <test-suite name="$TestSuiteName" executed="True" result="$result" success="$success" total="$( $Count.Total )" passed="$( $Count.Passed )" failed="$( $Count.Failed )" inconclusive="$( $Count.Inconclusive )" skipped="$( $Count.Skipped )" />
+</test-results>
+"@
 }

@@ -9,6 +9,51 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- The internal release, publish and version-update workflows are split into small single-purpose helpers, with
+  source-mirrored tests for the extracted result helpers, to improve maintainability; behavior is unchanged.
+- The internal version-bump, publish-invocation and git-initialization helpers are split into smaller single-purpose
+  functions to improve maintainability; behavior is unchanged.
+- The internal module publish, release-request and commit-set versioning helpers are split into smaller
+  single-purpose functions to improve maintainability; behavior is unchanged.
+- The internal Pester execution configuration, run-path, test-result report and duplicate-function-name validation
+  helpers are split into smaller single-purpose functions to improve maintainability; behavior is unchanged.
+- The internal CLI argument routing, confirmation, option parsing, help formatting, invocation context and command
+  routing helpers are split into smaller table-driven functions to improve maintainability; behavior is unchanged.
+- The internal CLI install, init, copilot and command-result helpers are split into smaller single-purpose functions to
+  improve maintainability; behavior is unchanged.
+- The internal CLI mode, header, forwarding, notification, help-definition and awesome-host helpers are split into
+  smaller single-purpose functions to improve maintainability; behavior is unchanged.
+- The internal CLI version, help-request, PATH check, launcher permission and awesome-prompt helpers are simplified to
+  improve maintainability; behavior is unchanged.
+- The internal build workflow, manifest, help, module and data-literal helpers are split into smaller single-purpose
+  functions to improve maintainability; behavior is unchanged.
+- The internal build helpers for project preamble, ordered script discovery, help locale, resource copy, dist reset,
+  manifest schema, alias discovery and the build workflow context are split into smaller helpers without behavior
+  changes.
+- The internal scaffold helpers for module questions, Agentic Copilot templates, `.gitignore` updates, VS Code settings
+  and the initialization and Agentic Copilot workflows are split into smaller helpers without behavior changes.
+- The internal scaffold helpers for project.json writing, workflow context, scaffold layout, scaffold creation and answer
+  collection are split into smaller helpers without behavior changes.
+- The internal self-update workflow, update warning, workflow context, update plan, notification preference and
+  script-timeout helpers are split into smaller helpers without behavior changes.
+- The internal update notification, PSModuleUpdate plan, prerelease confirmation, dependency import and prerelease
+  availability helpers are split into smaller helpers without behavior changes.
+- The internal shared helpers for project info, package settings, package types, resource paths, project.json reading,
+  secrets, error records, settings paths and build validation are split into smaller helpers without behavior changes.
+- The internal package metadata, workflow, content-type, nuspec, repository and upload authentication helpers are split
+  into smaller focused helpers with unchanged behavior, improving maintainability.
+- The internal package upload, archive, artifact creation and output-directory helpers are split into smaller focused
+  helpers with unchanged behavior, improving maintainability.
+- The shipped scaffold sample scripts (text file formatting check and example greeting) are simplified into smaller
+  helpers with unchanged output.
+- The public commands `Invoke-NovaTest`, `Test-NovaBuild`, `Invoke-NovaRelease`, `Publish-NovaModule`,
+  `Deploy-NovaPackage`, `Get-NovaProjectInfo`, `Invoke-NovaCli`, `Update-NovaModuleTool` and `Update-NovaModuleVersion`
+  delegate their orchestration to small internal helpers, with unchanged parameters and behavior.
+- The internal test workflow is split into focused helpers, with source-mirrored tests for the extracted files, making
+  progress handling and test maintenance easier to follow without changing the public workflow.
+- The internal test workflow context builder is split into small single-purpose helpers, improving maintainability
+  without changing behavior.
+
 ### Deprecated
 
 ### Removed

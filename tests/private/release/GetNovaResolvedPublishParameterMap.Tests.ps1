@@ -17,4 +17,11 @@ Describe 'Get-NovaResolvedPublishParameterMap' {
         $result = Get-NovaResolvedPublishParameterMap -PublishInvocation $invocation -WorkflowParams @{Path='/b'}
         $result.Path | Should -Be '/b'
     }
+
+    It 'does not modify the invocation parameters when workflow params override them' {
+        $invocation = [pscustomobject]@{Parameters = @{Path='/a'}}
+        $null = Get-NovaResolvedPublishParameterMap -PublishInvocation $invocation -WorkflowParams @{Path='/b'; Extra=1}
+        $invocation.Parameters.Path | Should -Be '/a'
+        $invocation.Parameters.ContainsKey('Extra') | Should -BeFalse
+    }
 }

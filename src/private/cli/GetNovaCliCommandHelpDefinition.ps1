@@ -4,19 +4,8 @@ function Get-NovaCliHelpCommandNameList {
     param()
 
     return @(
-        'init'
-        'copilot'
-        'info'
-        'version'
-        'build'
-        'test'
-        'package'
-        'deploy'
-        'bump'
-        'update'
-        'notification'
-        'publish'
-        'release'
+        'init', 'copilot', 'info', 'version', 'build', 'test', 'package'
+        'deploy', 'bump', 'update', 'notification', 'publish', 'release'
     )
 }
 

@@ -11,23 +11,48 @@ function Get-NovaVersionLabelForBump {
         return Get-VersionLabelFromCommitSet -Messages $CommitMessages
     }
 
+    Assert-NovaVersionBumpCommitsAvailable -ProjectRoot $ProjectRoot -ContinuousIntegrationRequested:$ContinuousIntegrationRequested
+    return 'Patch'
+}
+
+function Assert-NovaVersionBumpCommitsAvailable {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$ProjectRoot,
+        [switch]$ContinuousIntegrationRequested
+    )
+
     if (-not (Test-GitRepositoryIsAvailable -ProjectRoot $ProjectRoot)) {
-        return 'Patch'
+        return
     }
+
+    Assert-NovaGitRepositoryHasCommittedHead -ProjectRoot $ProjectRoot
+    Assert-NovaGitRepositoryHasCommitsSinceLatestTag -ProjectRoot $ProjectRoot -ContinuousIntegrationRequested:$ContinuousIntegrationRequested
+}
+
+function Assert-NovaGitRepositoryHasCommittedHead {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$ProjectRoot
+    )
 
     if (-not (Test-GitRepositoryHasCommittedHead -ProjectRoot $ProjectRoot)) {
         Stop-NovaOperation -Message 'Cannot bump version because the repository has no commits yet. Create an initial commit first.' -ErrorId 'Nova.Workflow.GitRepositoryHasNoCommits' -Category InvalidOperation -TargetObject $ProjectRoot
     }
+}
 
-    if (-not (Test-GitRepositoryHasCommitsSinceLatestTag -ProjectRoot $ProjectRoot)) {
-        if ($ContinuousIntegrationRequested) {
-            return 'Patch'
-        }
+function Assert-NovaGitRepositoryHasCommitsSinceLatestTag {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$ProjectRoot,
+        [switch]$ContinuousIntegrationRequested
+    )
 
-        Stop-NovaOperation -Message 'Cannot bump version because there are no commits since the latest tag.' -ErrorId 'Nova.Workflow.NoCommitsSinceLatestTag' -Category InvalidOperation -TargetObject $ProjectRoot
+    if ((Test-GitRepositoryHasCommitsSinceLatestTag -ProjectRoot $ProjectRoot) -or $ContinuousIntegrationRequested) {
+        return
     }
 
-    return 'Patch'
+    Stop-NovaOperation -Message 'Cannot bump version because there are no commits since the latest tag.' -ErrorId 'Nova.Workflow.NoCommitsSinceLatestTag' -Category InvalidOperation -TargetObject $ProjectRoot
 }
 
 function Test-GitRepositoryIsAvailable {
@@ -36,8 +61,7 @@ function Test-GitRepositoryIsAvailable {
         [Parameter(Mandatory)][string]$ProjectRoot
     )
 
-    $result = Invoke-NovaGitCommand -ProjectRoot $ProjectRoot -Arguments @('rev-parse', '--git-dir')
-    return $result.ExitCode -eq 0
+    return Test-NovaGitCommandSucceeded -ProjectRoot $ProjectRoot -Arguments @('rev-parse', '--git-dir')
 }
 
 function Test-GitRepositoryHasCommittedHead {
@@ -46,7 +70,18 @@ function Test-GitRepositoryHasCommittedHead {
         [Parameter(Mandatory)][string]$ProjectRoot
     )
 
-    $result = Invoke-NovaGitCommand -ProjectRoot $ProjectRoot -Arguments @('rev-parse', '--verify', 'HEAD')
+    return Test-NovaGitCommandSucceeded -ProjectRoot $ProjectRoot -Arguments @('rev-parse', '--verify', 'HEAD')
+}
+
+function Test-NovaGitCommandSucceeded {
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param(
+        [Parameter(Mandatory)][string]$ProjectRoot,
+        [Parameter(Mandatory)][string[]]$Arguments
+    )
+
+    $result = Invoke-NovaGitCommand -ProjectRoot $ProjectRoot -Arguments $Arguments
     return $result.ExitCode -eq 0
 }
 

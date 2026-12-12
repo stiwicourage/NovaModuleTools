@@ -1,17 +1,13 @@
 function Write-NovaVsCodeSettings {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'VS Code settings is the domain term for the .vscode/settings.json file.')]
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][string]$ProjectRoot
-    )
+    param([Parameter(Mandatory)][string]$ProjectRoot)
 
-    $moduleVersion = $ExecutionContext.SessionState.Module.Version
-    if ($null -eq $moduleVersion) { return }
+    $schemaUrl = Get-NovaVsCodeProjectSchemaUrl
+    if ($null -eq $schemaUrl) { return }
 
-    $schemaUrl = "https://www.novamoduletools.com/schema/v$($moduleVersion.Major)/project.json"
     $vsCodeDir = Join-Path $ProjectRoot '.vscode'
     $settingsFile = Join-Path $vsCodeDir 'settings.json'
-
     if (Test-Path -LiteralPath $settingsFile) {
         Add-NovaVsCodeJsonSchemaEntry -SettingsFile $settingsFile -SchemaUrl $schemaUrl
     } else {
@@ -19,23 +15,35 @@ function Write-NovaVsCodeSettings {
     }
 }
 
+function Get-NovaVsCodeProjectSchemaUrl {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param()
+
+    $moduleVersion = $ExecutionContext.SessionState.Module.Version
+    return ($null -eq $moduleVersion) ? $null : "https://www.novamoduletools.com/schema/v$($moduleVersion.Major)/project.json"
+}
+
+function Test-NovaVsCodeProjectSchemaMapped {
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([object[]]$Schema = @())
+
+    $mapped = $Schema | Where-Object {
+        $fileMatch = Resolve-NovaFileMatchArray $_
+        ($fileMatch -contains '/project.json') -or ($fileMatch -contains 'project.json')
+    }
+    return [bool]$mapped
+}
+
 function Add-NovaVsCodeJsonSchemaEntry {
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][string]$SettingsFile,
-        [Parameter(Mandatory)][string]$SchemaUrl
-    )
+    param([Parameter(Mandatory)][string]$SettingsFile, [Parameter(Mandatory)][string]$SchemaUrl)
 
     $settings = Get-Content -LiteralPath $SettingsFile -Raw | ConvertFrom-Json -AsHashtable
-    if (-not $settings) { $settings = @{} }
-    if (-not $settings.ContainsKey('json.schemas')) { $settings['json.schemas'] = @() }
-
-    $schemas = @($settings['json.schemas'])
-    $alreadyMapped = $schemas | Where-Object {
-        $fm = Resolve-NovaFileMatchArray $_
-        ($fm -contains '/project.json') -or ($fm -contains 'project.json')
-    }
-    if ($alreadyMapped) { return }
+    $settings = $settings ?? @{}
+    $schemas = $settings.ContainsKey('json.schemas') ? @($settings['json.schemas']) : @()
+    if (Test-NovaVsCodeProjectSchemaMapped -Schema $schemas) { return }
 
     $settings['json.schemas'] = $schemas + @{ fileMatch = @('/project.json'); url = $SchemaUrl }
     $settings | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $SettingsFile -Encoding utf8NoBOM

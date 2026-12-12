@@ -1,25 +1,15 @@
 function Get-DuplicateFunctionSourceLine {
     [CmdletBinding()]
     [OutputType([object[]])]
-    param(
-        [Parameter(Mandatory)][string]$Key,
-        [hashtable]$SourceIndex
-    )
+    param([Parameter(Mandatory)][string]$Key, [hashtable]$SourceIndex)
 
-    if (-not $SourceIndex) {
+    if (-not $SourceIndex -or -not $SourceIndex.ContainsKey($Key)) {
         return @()
     }
 
-    if (-not $SourceIndex.ContainsKey($Key)) {
-        return @()
+    $sourceLine = foreach ($src in ($SourceIndex[$Key] | Sort-Object Path, Line)) {
+        "    - {0}:{1}" -f $src.Path, $src.Line
     }
 
-    $lines = New-Object 'System.Collections.Generic.List[string]'
-    $lines.Add('  - source files:')
-
-    foreach ($src in ($SourceIndex[$Key] | Sort-Object Path, Line)) {
-        $lines.Add(("    - {0}:{1}" -f $src.Path, $src.Line))
-    }
-
-    return @($lines)
+    return @('  - source files:') + @($sourceLine)
 }

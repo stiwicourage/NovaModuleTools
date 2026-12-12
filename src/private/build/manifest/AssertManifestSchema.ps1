@@ -1,19 +1,9 @@
 function Assert-ManifestSchema {
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][hashtable]$Manifest,
-        [Parameter(Mandatory)][string[]]$AllowedParameter
-    )
+    param([Parameter(Mandatory)][hashtable]$Manifest, [Parameter(Mandatory)][string[]]$AllowedParameter)
 
-    $unknownParameter = @(
-    $Manifest.Keys |
-            Where-Object {$AllowedParameter -notcontains $_} |
-            Sort-Object
-    )
-
-    if ($unknownParameter.Count -eq 0) {
-        return
+    $unknownParameter = @($Manifest.Keys | Where-Object {$AllowedParameter -notcontains $_} | Sort-Object)
+    if ($unknownParameter.Count -gt 0) {
+        Stop-NovaOperation -Message "Unknown parameter(s) in Manifest: $( $unknownParameter -join ', ' )" -ErrorId 'Nova.Configuration.ManifestUnknownParameter' -Category InvalidData -TargetObject $unknownParameter
     }
-
-    Stop-NovaOperation -Message "Unknown parameter(s) in Manifest: $( $unknownParameter -join ', ' )" -ErrorId 'Nova.Configuration.ManifestUnknownParameter' -Category InvalidData -TargetObject $unknownParameter
 }

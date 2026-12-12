@@ -1,12 +1,7 @@
 function Get-NovaPackageFileName {
     [CmdletBinding()]
     [OutputType([string])]
-    param(
-        [Parameter(Mandatory)][pscustomobject]$ProjectInfo,
-        [Parameter(Mandatory)][string]$PackageId,
-        [Parameter(Mandatory)][string]$PackageType,
-        [switch]$Latest
-    )
+    param([Parameter(Mandatory)][pscustomobject]$ProjectInfo, [Parameter(Mandatory)][string]$PackageId, [Parameter(Mandatory)][string]$PackageType, [switch]$Latest)
 
     $packageType = ConvertTo-NovaPackageType -Type $PackageType
     $packageFileName = Get-NovaPackageBaseFileName -ProjectInfo $ProjectInfo -PackageId $PackageId
@@ -20,10 +15,7 @@ function Get-NovaPackageFileName {
 function Get-NovaPackageBaseFileName {
     [CmdletBinding()]
     [OutputType([string])]
-    param(
-        [Parameter(Mandatory)][pscustomobject]$ProjectInfo,
-        [Parameter(Mandatory)][string]$PackageId
-    )
+    param([Parameter(Mandatory)][pscustomobject]$ProjectInfo, [Parameter(Mandatory)][string]$PackageId)
 
     $packageFileName = "$( $ProjectInfo.Package.PackageFileName )".Trim()
     if ( [string]::IsNullOrWhiteSpace($packageFileName)) {
@@ -57,13 +49,10 @@ function Add-NovaPackageVersionSuffix {
 function ConvertTo-NovaLatestPackageFileName {
     [CmdletBinding()]
     [OutputType([string])]
-    param(
-        [Parameter(Mandatory)][string]$PackageFileName,
-        [Parameter(Mandatory)][string]$Version
-    )
+    param([Parameter(Mandatory)][string]$PackageFileName, [Parameter(Mandatory)][string]$Version)
 
     $versionSuffix = ".${Version}"
-    if ( $PackageFileName.EndsWith($versionSuffix, [System.StringComparison]::OrdinalIgnoreCase)) {
+    if ($PackageFileName.EndsWith($versionSuffix, [System.StringComparison]::OrdinalIgnoreCase)) {
         return "$($PackageFileName.Substring(0, $PackageFileName.Length - $versionSuffix.Length) ).latest"
     }
 

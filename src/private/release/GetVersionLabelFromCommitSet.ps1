@@ -13,10 +13,6 @@ function Get-VersionLabelFromCommitSet {
         return 'Minor'
     }
 
-    if ($Messages | Where-Object {$_ -match '(?im)^\s*fix(\(.+\))?:'}) {
-        return 'Patch'
-    }
-
     return 'Patch'
 }
 

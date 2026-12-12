@@ -1,6 +1,9 @@
 BeforeAll {
     $projectRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
     . (Join-Path $projectRoot 'src/public/UpdateNovaModuleTools.ps1')
+    . (Join-Path $projectRoot 'src/private/update/ConfirmNovaModuleSelfUpdateTarget.ps1')
+    . (Join-Path $projectRoot 'src/private/update/InvokeNovaModuleSelfUpdateCancellation.ps1')
+    . (Join-Path $projectRoot 'src/private/update/CompleteNovaModuleSelfUpdate.ps1')
 
     . (Join-Path $PSScriptRoot 'UpdateNovaModuleTools.TestSupport.ps1')
 }

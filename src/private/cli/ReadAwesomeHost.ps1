@@ -7,17 +7,22 @@ function Read-AwesomeHost {
     )
 
     $hostUi = Get-AwesomeHostUi
-    $hasChoice = $false
-    if ($Ask -is [System.Collections.IDictionary]) {
-        $hasChoice = $Ask.Contains('Choice') -and $null -ne $Ask['Choice']
-    } else {
-        $choiceProperty = $Ask.PSObject.Properties['Choice']
-        $hasChoice = $null -ne $choiceProperty -and $null -ne $choiceProperty.Value
-    }
-
-    if (-not $hasChoice) {
+    if (-not (Test-AwesomeAskHasChoice -Ask $Ask)) {
         return Read-AwesomeStandardPrompt -Ask $Ask -HostUi $hostUi
     }
 
     return Read-AwesomeChoicePrompt -Ask $Ask -HostUi $hostUi
+}
+
+function Test-AwesomeAskHasChoice {
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([object]$Ask)
+
+    if ($Ask -is [System.Collections.IDictionary]) {
+        return $Ask.Contains('Choice') -and $null -ne $Ask['Choice']
+    }
+
+    $choiceProperty = $Ask.PSObject.Properties['Choice']
+    return $null -ne $choiceProperty -and $null -ne $choiceProperty.Value
 }

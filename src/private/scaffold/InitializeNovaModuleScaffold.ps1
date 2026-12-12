@@ -1,15 +1,8 @@
 function Initialize-NovaModuleScaffold {
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][hashtable]$Answer,
-        [Parameter(Mandatory)][pscustomobject]$Paths,
-        [switch]$Example
-    )
+    param([Parameter(Mandatory)][hashtable]$Answer, [Parameter(Mandatory)][pscustomobject]$Paths, [switch]$Example)
 
-    if (Test-Path -LiteralPath $Paths.Project) {
-        Stop-NovaOperation -Message "Project folder already exists: $( $Paths.Project ). Choose a different project name or remove or move the existing folder before running Initialize-NovaModule again." -ErrorId 'Nova.Workflow.ScaffoldProjectAlreadyExists' -Category ResourceExists -TargetObject $Paths.Project
-    }
-
+    Assert-NovaModuleScaffoldProjectMissing -ProjectPath $Paths.Project
     Write-Message 'Starting Nova module scaffold' -color Green
     Write-Message 'Creating project directories'
 
@@ -21,6 +14,15 @@ function Initialize-NovaModuleScaffold {
 
     if ($Answer.EnableGit -eq 'Yes') {
         Update-NovaGitIgnore -ProjectRoot $Paths.Project -Confirm:$false
+    }
+}
+
+function Assert-NovaModuleScaffoldProjectMissing {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$ProjectPath)
+
+    if (Test-Path -LiteralPath $ProjectPath) {
+        Stop-NovaOperation -Message "Project folder already exists: $ProjectPath. Choose a different project name or remove or move the existing folder before running Initialize-NovaModule again." -ErrorId 'Nova.Workflow.ScaffoldProjectAlreadyExists' -Category ResourceExists -TargetObject $ProjectPath
     }
 }
 

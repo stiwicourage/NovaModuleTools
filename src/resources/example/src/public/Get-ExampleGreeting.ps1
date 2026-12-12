@@ -1,15 +1,11 @@
 function Get-ExampleGreeting {
     [CmdletBinding()]
-    param(
-        [string]$Name,
-        [switch]$AsObject
-    )
+    param([string]$Name, [switch]$AsObject)
 
     $configuration = Get-ExampleConfiguration
-    $audience = if ( [string]::IsNullOrWhiteSpace($Name)) {
-        $configuration.DefaultAudience
-    } else {
-        $Name
+    $audience = $Name
+    if ([string]::IsNullOrWhiteSpace($Name)) {
+        $audience = $configuration.DefaultAudience
     }
     $message = '{0}, {1}!' -f $configuration.GreetingPrefix, $audience
 
@@ -17,9 +13,5 @@ function Get-ExampleGreeting {
         return $message
     }
 
-    return [pscustomobject]@{
-        Message = $message
-        Audience = $audience
-        ConfigurationPath = $configuration.ConfigurationPath
-    }
+    return [pscustomobject]@{Message = $message; Audience = $audience; ConfigurationPath = $configuration.ConfigurationPath}
 }

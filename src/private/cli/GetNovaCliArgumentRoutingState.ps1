@@ -16,21 +16,11 @@ function Merge-NovaCliParameterSet {
 function Get-NovaCliNormalizedRootCommand {
     [CmdletBinding()]
     [OutputType([string])]
-    param(
-        [Parameter(Mandatory)][string]$Command
-    )
+    param([Parameter(Mandatory)][string]$Command)
 
-    switch ($Command) {
-        '-h' {
-            return '--help'
-        }
-        '-v' {
-            return '--version'
-        }
-        default {
-            return $Command
-        }
-    }
+    $rootAlias = @{'-h' = '--help'; '-v' = '--version'}
+
+    return $rootAlias.ContainsKey($Command) ? $rootAlias[$Command] : $Command
 }
 
 function Test-NovaCliMutatingCommand {
@@ -53,40 +43,73 @@ function Test-NovaCliConfirmSupportedCommand {
 
 function Get-NovaCliLegacyOptionReplacement {
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][string]$Option
-    )
+    param([Parameter(Mandatory)][string]$Option)
 
-    $replacementMap = @{
+    $replacementMap = (Get-NovaCliLegacyLocationOptionMap) + (Get-NovaCliLegacyValueOptionMap) + (Get-NovaCliLegacyModeOptionMap) + (Get-NovaCliLegacyFlagOptionMap)
+
+    return $replacementMap[$Option.ToLowerInvariant()]
+}
+
+function Get-NovaCliLegacyLocationOptionMap {
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param()
+
+    return @{
+        '-moduledirectorypath' = "'--path' or '-p'"
+        '-packagepath' = "'--path' or '-p'"
+        '-path' = "'--path' or '-p'"
+        '-repository' = "'--repository' or '-r'"
+        '-uploadpath' = "'--upload-path' or '-o'"
+        '-url' = "'--url' or '-u'"
+    }
+}
+
+function Get-NovaCliLegacyValueOptionMap {
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param()
+
+    return @{
         '-apikey' = "'--api-key' or '-k'"
         '-authenticationscheme' = "'--auth-scheme' or '-a'"
+        '-header' = "'--header' or '-H'"
+        '-packagetype' = "'--type' or '-t'"
+        '-token' = "'--token' or '-k'"
+        '-tokenenvironmentvariable' = "'--token-env' or '-e'"
+        '-type' = "'--type' or '-t'"
+    }
+}
+
+function Get-NovaCliLegacyModeOptionMap {
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param()
+
+    return @{
         '-build' = "'--build' or '-b'"
         '-confirm' = "'--confirm' or '-c'"
         '-continuousintegration' = "'--continuous-integration' or '-i'"
         '-disable' = "'--disable' or '-d'"
         '-enable' = "'--enable' or '-e'"
         '-example' = "'--example' or '-e'"
-        '-header' = "'--header' or '-H'"
+    }
+}
+
+function Get-NovaCliLegacyFlagOptionMap {
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param()
+
+    return @{
         '-installed' = "'--installed' or '-i'"
         '-local' = "'--local' or '-l'"
-        '-moduledirectorypath' = "'--path' or '-p'"
         '-overridewarning' = "'--override-warning' or '-o'"
-        '-packagepath' = "'--path' or '-p'"
-        '-packagetype' = "'--type' or '-t'"
-        '-path' = "'--path' or '-p'"
         '-preview' = "'--preview' or '-p'"
-        '-repository' = "'--repository' or '-r'"
         '-skiptests' = "'--skip-tests' or '-s'"
-        '-token' = "'--token' or '-k'"
-        '-tokenenvironmentvariable' = "'--token-env' or '-e'"
-        '-type' = "'--type' or '-t'"
-        '-uploadpath' = "'--upload-path' or '-o'"
-        '-url' = "'--url' or '-u'"
         '-verbose' = "'--verbose' or '-v'"
         '-whatif' = "'--what-if' or '-w'"
     }
-
-    return $replacementMap[$Option.ToLowerInvariant()]
 }
 
 function Test-NovaCliLegacySingleHyphenOption {
@@ -100,75 +123,53 @@ function Test-NovaCliLegacySingleHyphenOption {
 
 function Assert-NovaCliArgumentSyntax {
     [CmdletBinding()]
-    param(
-        [AllowEmptyCollection()][string[]]$Arguments = @()
-    )
+    param([AllowEmptyCollection()][string[]]$Arguments = @())
 
     foreach ($argument in $Arguments) {
-        if ($argument.ToLowerInvariant() -eq '--whatif') {
-            Stop-NovaOperation -Message "Unsupported CLI option syntax: $argument. Use '--what-if' or '-w' instead." -ErrorId 'Nova.Validation.UnsupportedCliOptionSyntax' -Category InvalidArgument -TargetObject $argument
+        $message = Get-NovaCliArgumentSyntaxError -Argument $argument
+        if ($null -ne $message) {
+            Stop-NovaOperation -Message $message -ErrorId 'Nova.Validation.UnsupportedCliOptionSyntax' -Category InvalidArgument -TargetObject $argument
         }
-
-        if (-not (Test-NovaCliLegacySingleHyphenOption -Argument $argument)) {
-            continue
-        }
-
-        $replacement = Get-NovaCliLegacyOptionReplacement -Option $argument
-        $message = if ( [string]::IsNullOrWhiteSpace($replacement)) {
-            "Unsupported CLI option syntax: $argument. Use long options with '--' or single-character short options."
-        } else {
-            "Unsupported CLI option syntax: $argument. Use $replacement instead."
-        }
-
-        Stop-NovaOperation -Message $message -ErrorId 'Nova.Validation.UnsupportedCliOptionSyntax' -Category InvalidArgument -TargetObject $argument
     }
 }
 
+function Get-NovaCliArgumentSyntaxError {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][string]$Argument)
+
+    if ($Argument.ToLowerInvariant() -eq '--whatif') {
+        return "Unsupported CLI option syntax: $Argument. Use '--what-if' or '-w' instead."
+    }
+
+    if (-not (Test-NovaCliLegacySingleHyphenOption -Argument $Argument)) {
+        return $null
+    }
+
+    $replacement = Get-NovaCliLegacyOptionReplacement -Option $Argument
+    $guidance = [string]::IsNullOrWhiteSpace($replacement) ? "Use long options with '--' or single-character short options." : "Use $replacement instead."
+
+    return "Unsupported CLI option syntax: $Argument. $guidance"
+}
 
 function Add-NovaCliCommonOption {
     [CmdletBinding()]
     [OutputType([bool])]
-    param(
-        [Parameter(Mandatory)][string]$Argument,
-        [Parameter(Mandatory)][hashtable]$ForwardedParameters
-    )
+    param([Parameter(Mandatory)][string]$Argument, [Parameter(Mandatory)][hashtable]$ForwardedParameters)
 
-    switch ($Argument) {
-        '--confirm' {
-            return $true
-        }
-        '-c' {
-            return $true
-        }
-        '--verbose' {
-            $ForwardedParameters.Verbose = $true
-            return $true
-        }
-        '-v' {
-            $ForwardedParameters.Verbose = $true
-            return $true
-        }
-        '--what-if' {
-            $ForwardedParameters.WhatIf = $true
-            return $true
-        }
-        '-w' {
-            $ForwardedParameters.WhatIf = $true
-            return $true
-        }
-        default {
-            return $false
-        }
+    $parameterName = @{'--verbose' = 'Verbose'; '-v' = 'Verbose'; '--what-if' = 'WhatIf'; '-w' = 'WhatIf'}[$Argument]
+    if ($null -ne $parameterName) {
+        $ForwardedParameters[$parameterName] = $true
     }
+
+    return $Argument -in '--confirm', '-c', '--verbose', '-v', '--what-if', '-w'
 }
 
 function Test-NovaCliWhatIfOption {
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][string]$Argument
-    )
+    param([Parameter(Mandatory)][string]$Argument)
 
-    return $Argument -match '^(--what-if|-w)$'
+    return $Argument -in '--what-if', '-w'
 }
 
 function Test-NovaCliConfirmOption {
@@ -200,45 +201,47 @@ function Assert-NovaCliConfirmSupportedCommand {
 
 function Get-NovaCliArgumentRoutingState {
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][string]$Command,
-        [AllowNull()][string[]]$Arguments
-    )
+    param([Parameter(Mandatory)][string]$Command, [AllowNull()][string[]]$Arguments)
 
     $normalizedCommand = Get-NovaCliNormalizedRootCommand -Command $Command
-    $remainingArguments = [System.Collections.Generic.List[string]]::new()
-    $forwardedParameters = @{}
-    $whatIfEnabled = $false
-    $cliConfirmEnabled = $false
+    $state = [pscustomobject]@{Command = $normalizedCommand; Arguments = [System.Collections.Generic.List[string]]::new(); ForwardedParameters = @{}; WhatIfEnabled = $false; CliConfirmEnabled = $false}
 
     foreach ($argument in $Arguments) {
         Assert-NovaCliConfirmSupportedCommand -Command $normalizedCommand -Argument $argument
-
-        if ((Test-NovaCliMutatingCommand -Command $normalizedCommand) -and (Add-NovaCliCommonOption -Argument $argument -ForwardedParameters $forwardedParameters)) {
-            if (Test-NovaCliWhatIfOption -Argument $argument) {
-                $whatIfEnabled = $true
-            }
-
-            if (Test-NovaCliConfirmOption -Argument $argument) {
-                $cliConfirmEnabled = $true
-            }
-
-            continue
-        }
-
-        if (($normalizedCommand -eq 'init') -and (Test-NovaCliWhatIfOption -Argument $argument)) {
-            $whatIfEnabled = $true
-            continue
-        }
-
-        $remainingArguments.Add($argument)
+        Add-NovaCliArgumentToRoutingState -State $state -Argument $argument
     }
 
-    return [pscustomobject]@{
-        Command = $normalizedCommand
-        Arguments = @($remainingArguments)
-        ForwardedParameters = $forwardedParameters
-        WhatIfEnabled = $whatIfEnabled
-        CliConfirmEnabled = $cliConfirmEnabled
+    $state.Arguments = @($state.Arguments)
+
+    return $state
+}
+
+function Add-NovaCliArgumentToRoutingState {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][pscustomobject]$State, [Parameter(Mandatory)][string]$Argument)
+
+    if ((Test-NovaCliMutatingCommand -Command $State.Command) -and (Add-NovaCliCommonOption -Argument $Argument -ForwardedParameters $State.ForwardedParameters)) {
+        Register-NovaCliOptionFlag -State $State -Argument $Argument
+        return
+    }
+
+    if (($State.Command -eq 'init') -and (Test-NovaCliWhatIfOption -Argument $Argument)) {
+        $State.WhatIfEnabled = $true
+        return
+    }
+
+    $State.Arguments.Add($Argument)
+}
+
+function Register-NovaCliOptionFlag {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][pscustomobject]$State, [Parameter(Mandatory)][string]$Argument)
+
+    if (Test-NovaCliWhatIfOption -Argument $Argument) {
+        $State.WhatIfEnabled = $true
+    }
+
+    if (Test-NovaCliConfirmOption -Argument $Argument) {
+        $State.CliConfirmEnabled = $true
     }
 }

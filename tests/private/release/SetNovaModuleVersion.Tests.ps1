@@ -7,7 +7,7 @@ BeforeAll {
 
 Describe 'Get-NovaModuleVersionWriteResult' {
     It 'returns a structured write result' {
-        $result = Get-NovaModuleVersionWriteResult -ProjectFile '/tmp/project.json' -PreviousVersion '1.0.0' -NewVersion '1.0.1' -Applied
+        $result = Get-NovaModuleVersionWriteResult -Change ([pscustomobject]@{ProjectFile = '/tmp/project.json'; PreviousVersion = '1.0.0'; NewVersion = '1.0.1'}) -Applied
         $result.PreviousVersion | Should -Be '1.0.0'
         $result.NewVersion | Should -Be '1.0.1'
         $result.Applied | Should -BeTrue

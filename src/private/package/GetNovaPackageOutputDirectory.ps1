@@ -1,15 +1,10 @@
 function Get-NovaPackageOutputDirectory {
     [CmdletBinding()]
     [OutputType([string])]
-    param(
-        [Parameter(Mandatory)][pscustomobject]$ProjectInfo
-    )
+    param([Parameter(Mandatory)][pscustomobject]$ProjectInfo)
 
-    $outputDirectory = if ($ProjectInfo.Package.OutputDirectory -is [string]) {
-        "$( $ProjectInfo.Package.OutputDirectory )".Trim()
-    } else {
-        "$( $ProjectInfo.Package.OutputDirectory.Path )".Trim()
-    }
+    $outputSetting = $ProjectInfo.Package.OutputDirectory
+    $outputDirectory = ($outputSetting -is [string] ? "$outputSetting" : "$( $outputSetting.Path )").Trim()
 
     if ( [System.IO.Path]::IsPathRooted($outputDirectory)) {
         return $outputDirectory

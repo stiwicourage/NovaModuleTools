@@ -1,30 +1,18 @@
 function Get-NovaCliConfirmDecision {
     [CmdletBinding()]
     [OutputType([bool])]
-    param(
-        [Parameter(Mandatory)][char]$KeyChar
-    )
+    param([Parameter(Mandatory)][char]$KeyChar)
 
-    switch ( ($KeyChar.ToString()).ToUpperInvariant()) {
-        'Y' {
-            return $true
-        }
-        'A' {
-            return $true
-        }
-        'N' {
-            return $false
-        }
-        'L' {
-            return $false
-        }
-        'S' {
-            return $false
-        }
-        default {
-            return $null
-        }
+    $key = ($KeyChar.ToString()).ToUpperInvariant()
+    if ($key -in 'Y', 'A') {
+        return $true
     }
+
+    if ($key -in 'N', 'L', 'S') {
+        return $false
+    }
+
+    return $null
 }
 
 function Read-NovaCliConsoleKeyChar {
@@ -113,58 +101,42 @@ function Get-NovaCliCommandPromptKey {
 
 function Get-NovaCliCommandCancellationInfo {
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][string]$Command,
-        [Parameter(Mandatory)][char]$KeyChar
-    )
+    param([Parameter(Mandatory)][string]$Command, [Parameter(Mandatory)][char]$KeyChar)
 
-    $message = if (($KeyChar.ToString()).ToUpperInvariant() -eq 'S') {
-        'Suspend is not supported in nova CLI mode. Operation cancelled.'
-    } else {
-        'Operation cancelled.'
-    }
+    $isSuspend = ($KeyChar.ToString()).ToUpperInvariant() -eq 'S'
+    $message = $isSuspend ? 'Suspend is not supported in nova CLI mode. Operation cancelled.' : 'Operation cancelled.'
+    $errorId = $isSuspend ? 'Nova.Workflow.CliSuspendNotSupported' : 'Nova.Workflow.CliOperationCancelled'
 
-    $errorId = if (($KeyChar.ToString()).ToUpperInvariant() -eq 'S') {
-        'Nova.Workflow.CliSuspendNotSupported'
-    } else {
-        'Nova.Workflow.CliOperationCancelled'
-    }
-
-    return [pscustomobject]@{
-        Command = $Command
-        Message = $message
-        ErrorId = $errorId
-    }
+    return [pscustomobject]@{Command = $Command; Message = $message; ErrorId = $errorId}
 }
 
 function Confirm-NovaCliCommandAction {
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][string]$Command
-    )
+    param([Parameter(Mandatory)][string]$Command)
 
     $message = "Continue with 'nova $Command'?"
     do {
         $keyChar = Get-NovaCliCommandPromptKey -Message $message
-
         if ($keyChar -eq [char]13 -or $keyChar -eq [char]10) {
             Write-Host
             return
         }
 
-        $decision = Get-NovaCliConfirmDecision -KeyChar $keyChar
-        if ($null -eq $decision) {
-            Write-Host
-            continue
-        }
+        $isHandled = Complete-NovaCliCommandConfirmation -Command $Command -KeyChar $keyChar
+    } while (-not $isHandled)
+}
 
-        Write-Host $keyChar
+function Complete-NovaCliCommandConfirmation {
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([Parameter(Mandatory)][string]$Command, [Parameter(Mandatory)][char]$KeyChar)
 
-        if (-not $decision) {
-            $cancellation = Get-NovaCliCommandCancellationInfo -Command $Command -KeyChar $keyChar
-            Stop-NovaOperation -Message $cancellation.Message -ErrorId $cancellation.ErrorId -Category OperationStopped -TargetObject $cancellation.Command
-        }
+    $decision = Get-NovaCliConfirmDecision -KeyChar $KeyChar
+    Write-Host ($null -eq $decision ? '' : $KeyChar)
+    if ($decision -eq $false) {
+        $cancellation = Get-NovaCliCommandCancellationInfo -Command $Command -KeyChar $KeyChar
+        Stop-NovaOperation -Message $cancellation.Message -ErrorId $cancellation.ErrorId -Category OperationStopped -TargetObject $cancellation.Command
+    }
 
-        return
-    } while ($true)
+    return $null -ne $decision
 }

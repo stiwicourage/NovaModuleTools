@@ -13,32 +13,27 @@ function Resolve-NovaPackageUploadTypeList {
         return @(Resolve-NovaRequestedPackageUploadTypeList -RequestedTypeList $requestedTypeList -PatternInfo $patternInfo)
     }
 
-    if ($null -ne $patternInfo.ExplicitPackageType) {
-        return @($patternInfo.ExplicitPackageType)
+    return @(Get-NovaPackageUploadFallbackTypeList -ProjectInfo $ProjectInfo -PatternInfo $patternInfo)
+}
+
+function Get-NovaPackageUploadFallbackTypeList {
+    [CmdletBinding()]
+    [OutputType([object[]])]
+    param([Parameter(Mandatory)][pscustomobject]$ProjectInfo, [Parameter(Mandatory)][pscustomobject]$PatternInfo)
+
+    if ($null -ne $PatternInfo.ExplicitPackageType) {
+        return @($PatternInfo.ExplicitPackageType)
     }
 
-    return @(
-    @(Get-NovaPackageMetadataList -ProjectInfo $ProjectInfo).Type |
-            Select-Object -Unique
-    )
+    return @(@(Get-NovaPackageMetadataList -ProjectInfo $ProjectInfo).Type | Select-Object -Unique)
 }
 
 function Resolve-NovaRequestedPackageUploadTypeList {
     [CmdletBinding()]
     [OutputType([object[]])]
-    param(
-        [Parameter(Mandatory)][string[]]$RequestedTypeList,
-        [Parameter(Mandatory)][pscustomobject]$PatternInfo
-    )
+    param([Parameter(Mandatory)][string[]]$RequestedTypeList, [Parameter(Mandatory)][pscustomobject]$PatternInfo)
 
-    $resolvedTypeList = @()
-    foreach ($requestedType in $RequestedTypeList) {
-        $resolvedType = ConvertTo-NovaPackageType -Type $requestedType
-        if ($resolvedType -notin $resolvedTypeList) {
-            $resolvedTypeList += $resolvedType
-        }
-    }
-
+    $resolvedTypeList = @($RequestedTypeList | ForEach-Object {ConvertTo-NovaPackageType -Type $_} | Select-Object -Unique)
     if ($null -eq $PatternInfo.ExplicitPackageType) {
         return $resolvedTypeList
     }

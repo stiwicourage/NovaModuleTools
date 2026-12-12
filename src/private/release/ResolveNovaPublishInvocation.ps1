@@ -7,25 +7,40 @@ function Resolve-NovaPublishInvocation {
         [string]$ApiKey
     )
 
-    $publishParameters = @{ProjectInfo = $ProjectInfo}
     if (-not [string]::IsNullOrWhiteSpace($Repository)) {
-        $publishParameters.Repository = $Repository
-        $publishParameters.ApiKey = $ApiKey
-
-        return [pscustomobject]@{
-            Action = (Get-Command -Name Publish-NovaBuiltModuleToRepository -CommandType Function).ScriptBlock
-            Parameters = $publishParameters
-            Target = $Repository
-            IsLocal = $false
-        }
+        return Resolve-NovaRepositoryPublishInvocation -ProjectInfo $ProjectInfo -Repository $Repository -ApiKey $ApiKey
     }
 
-    $resolvedModuleDirectoryPath = Resolve-NovaLocalPublishPath -ModuleDirectoryPath $ModuleDirectoryPath
-    $publishParameters.ModuleDirectoryPath = $resolvedModuleDirectoryPath
+    return Resolve-NovaLocalPublishInvocation -ProjectInfo $ProjectInfo -ModuleDirectoryPath $ModuleDirectoryPath
+}
+
+function Resolve-NovaRepositoryPublishInvocation {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$ProjectInfo,
+        [Parameter(Mandatory)][string]$Repository,
+        [string]$ApiKey
+    )
 
     return [pscustomobject]@{
+        Action = (Get-Command -Name Publish-NovaBuiltModuleToRepository -CommandType Function).ScriptBlock
+        Parameters = @{ProjectInfo = $ProjectInfo; Repository = $Repository; ApiKey = $ApiKey}
+        Target = $Repository
+        IsLocal = $false
+    }
+}
+
+function Resolve-NovaLocalPublishInvocation {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$ProjectInfo,
+        [string]$ModuleDirectoryPath
+    )
+
+    $resolvedModuleDirectoryPath = Resolve-NovaLocalPublishPath -ModuleDirectoryPath $ModuleDirectoryPath
+    return [pscustomobject]@{
         Action = (Get-Command -Name Publish-NovaBuiltModuleToDirectory -CommandType Function).ScriptBlock
-        Parameters = $publishParameters
+        Parameters = @{ProjectInfo = $ProjectInfo; ModuleDirectoryPath = $resolvedModuleDirectoryPath}
         Target = $resolvedModuleDirectoryPath
         IsLocal = $true
     }

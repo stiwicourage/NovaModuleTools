@@ -1,6 +1,8 @@
 BeforeAll {
     $projectRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
     . (Join-Path $projectRoot 'src/private/release/InvokeNovaReleaseWorkflow.ps1')
+    . (Join-Path $projectRoot 'src/private/release/WriteNovaReleaseWorkflowResolvedResult.ps1')
+    . (Join-Path $projectRoot 'src/private/release/GetNovaReleaseWorkflowResolvedResult.ps1')
     . (Join-Path $PSScriptRoot 'InvokeNovaReleaseWorkflow.TestSupport.ps1')
 }
 
@@ -20,24 +22,6 @@ Describe 'Get-NovaReleaseBuildWorkflowParameterMap' {
     It 'delegates to Get-NovaBuildCommandParameterMap with OverrideWarning' {
         $m = Get-NovaReleaseBuildWorkflowParameterMap -WorkflowParams @{Path='/p'} -OverrideWarningRequested
         $m.OverrideWarning | Should -BeTrue
-    }
-}
-
-Describe 'Get-NovaReleaseWorkflowResultVersion' {
-    It 'returns null when no version result is available' {
-        Get-NovaReleaseWorkflowResultVersion -VersionResult $null | Should -BeNullOrEmpty
-    }
-
-    It 'prefers NewVersion when the version result exposes it' {
-        Get-NovaReleaseWorkflowResultVersion -VersionResult ([pscustomobject]@{NewVersion = '1.2.3'; Version = '1.2.2'}) | Should -Be '1.2.3'
-    }
-
-    It 'falls back to Version when NewVersion is not present' {
-        Get-NovaReleaseWorkflowResultVersion -VersionResult ([pscustomobject]@{Version = '1.2.3'}) | Should -Be '1.2.3'
-    }
-
-    It 'returns null when the version result has no version-like properties' {
-        Get-NovaReleaseWorkflowResultVersion -VersionResult ([pscustomobject]@{Other = 'x'}) | Should -BeNullOrEmpty
     }
 }
 
@@ -66,6 +50,8 @@ Describe 'Test-NovaReleaseWorkflowShouldRestoreBuiltModule' {
 Describe 'Invoke-NovaReleaseWorkflow' {
     BeforeEach {
         . (Join-Path $projectRoot 'src/private/release/InvokeNovaReleaseWorkflow.ps1')
+        . (Join-Path $projectRoot 'src/private/release/WriteNovaReleaseWorkflowResolvedResult.ps1')
+        . (Join-Path $projectRoot 'src/private/release/GetNovaReleaseWorkflowResolvedResult.ps1')
         $script:buildCalls = 0
         $script:unitTestCalls = 0
         $script:integrationTestCalls = 0

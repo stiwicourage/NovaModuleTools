@@ -7,28 +7,8 @@ function Invoke-NovaModuleInitializationWorkflow {
     $progressActivity = 'Creating Nova module scaffold'
 
     try {
-        Invoke-NovaModuleInitializationStep -Activity $progressActivity -Status 'Creating scaffold files' -PercentComplete 25 -Action {
-            Initialize-NovaModuleScaffold -Answer $WorkflowContext.AnswerSet -Paths $WorkflowContext.Layout -Example:$WorkflowContext.Example
-        }
-
-        Invoke-NovaModuleInitializationStep -Activity $progressActivity -Status 'Writing project.json' -PercentComplete 60 -Action {
-            Write-NovaModuleProjectJson -Answer $WorkflowContext.AnswerSet -ProjectJsonFile $WorkflowContext.Layout.ProjectJsonFile -Example:$WorkflowContext.Example
-        }
-
-        Invoke-NovaModuleInitializationStep -Activity $progressActivity -Status 'Writing VS Code settings' -PercentComplete 75 -Action {
-            Write-NovaVsCodeSettings -ProjectRoot $WorkflowContext.Layout.Project
-        }
-
-        if ($WorkflowContext.AnswerSet.EnableAgenticCopilot -eq 'Yes') {
-            Invoke-NovaModuleInitializationStep -Activity $progressActivity -Status 'Applying Agentic Copilot starter' -PercentComplete 85 -Action {
-                Initialize-NovaModuleAgenticCopilotScaffold -Answer $WorkflowContext.AnswerSet -ProjectRoot $WorkflowContext.Layout.Project -Example:$WorkflowContext.Example
-            }
-        }
-
-        if ($WorkflowContext.AnswerSet.EnableGit -eq 'Yes') {
-            Invoke-NovaModuleInitializationStep -Activity $progressActivity -Status 'Initializing Git and creating the initial commit' -PercentComplete 95 -Action {
-                Complete-ScaffoldGitRepository -WorkflowContext $WorkflowContext
-            }
+        foreach ($step in Get-NovaModuleInitializationStepList -WorkflowContext $WorkflowContext) {
+            Invoke-NovaModuleInitializationStep -Activity $progressActivity -Step $step -WorkflowContext $WorkflowContext
         }
     } finally {
         Write-Progress -Activity $progressActivity -Completed
@@ -37,17 +17,33 @@ function Invoke-NovaModuleInitializationWorkflow {
     Write-NovaModuleInitializationResult -WorkflowContext $WorkflowContext
 }
 
+function Get-NovaModuleInitializationStepList {
+    [CmdletBinding()]
+    [OutputType([object[]])]
+    param([Parameter(Mandatory)][pscustomobject]$WorkflowContext)
+
+    $answerSet = $WorkflowContext.AnswerSet
+    $stepList = @(
+        @{Enabled = $true; Status = 'Creating scaffold files'; PercentComplete = 25; Action = {param($Context) Initialize-NovaModuleScaffold -Answer $Context.AnswerSet -Paths $Context.Layout -Example:$Context.Example}}
+        @{Enabled = $true; Status = 'Writing project.json'; PercentComplete = 60; Action = {param($Context) Write-NovaModuleProjectJson -Answer $Context.AnswerSet -ProjectJsonFile $Context.Layout.ProjectJsonFile -Example:$Context.Example}}
+        @{Enabled = $true; Status = 'Writing VS Code settings'; PercentComplete = 75; Action = {param($Context) Write-NovaVsCodeSettings -ProjectRoot $Context.Layout.Project}}
+        @{Enabled = $answerSet.EnableAgenticCopilot -eq 'Yes'; Status = 'Applying Agentic Copilot starter'; PercentComplete = 85; Action = {param($Context) Initialize-NovaModuleAgenticCopilotScaffold -Answer $Context.AnswerSet -ProjectRoot $Context.Layout.Project -Example:$Context.Example}}
+        @{Enabled = $answerSet.EnableGit -eq 'Yes'; Status = 'Initializing Git and creating the initial commit'; PercentComplete = 95; Action = {param($Context) Complete-ScaffoldGitRepository -WorkflowContext $Context}}
+    )
+
+    return @($stepList | Where-Object {$_.Enabled})
+}
+
 function Invoke-NovaModuleInitializationStep {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$Activity,
-        [Parameter(Mandatory)][string]$Status,
-        [Parameter(Mandatory)][int]$PercentComplete,
-        [Parameter(Mandatory)][scriptblock]$Action
+        [Parameter(Mandatory)][hashtable]$Step,
+        [Parameter(Mandatory)][pscustomobject]$WorkflowContext
     )
 
-    Write-Progress -Activity $Activity -Status $Status -PercentComplete $PercentComplete
-    & $Action
+    Write-Progress -Activity $Activity -Status $Step.Status -PercentComplete $Step.PercentComplete
+    & $Step.Action $WorkflowContext
 }
 
 function Write-NovaModuleInitializationResult {
@@ -67,21 +63,8 @@ function Write-NovaModuleInitializationResult {
 function Get-NovaModuleInitializationNextStepLine {
     [CmdletBinding()]
     [OutputType([string])]
-    param(
-        [Parameter(Mandatory)][pscustomobject]$WorkflowContext
-    )
+    param([Parameter(Mandatory)][pscustomobject]$WorkflowContext)
 
-    $nextSteps = @(
-        'Next steps:'
-        "Set-Location $( $WorkflowContext.Layout.Project )"
-    )
-
-    if ($WorkflowContext.Example) {
-        $nextSteps += 'Invoke-NovaTest'
-        $nextSteps += 'Test-NovaBuild'
-        return $nextSteps
-    }
-
-    $nextSteps += 'Invoke-NovaBuild'
-    return $nextSteps
+    $closingStepList = $WorkflowContext.Example ? @('Invoke-NovaTest', 'Test-NovaBuild') : @('Invoke-NovaBuild')
+    return @('Next steps:', "Set-Location $( $WorkflowContext.Layout.Project )") + $closingStepList
 }
