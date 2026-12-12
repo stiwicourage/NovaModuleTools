@@ -1,35 +1,34 @@
 function Invoke-NovaPackageWorkflow {
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][pscustomobject]$WorkflowContext,
-        [switch]$ShouldRun
-    )
+    param([Parameter(Mandatory)][pscustomobject]$WorkflowContext, [switch]$ShouldRun)
 
-    $whatIfEnabled = Test-NovaPackageWorkflowWhatIfEnabled -WorkflowContext $WorkflowContext
+    $artifacts = Invoke-NovaPackageWorkflowProgress -WorkflowContext $WorkflowContext -ShouldRun:$ShouldRun
+    if (-not $ShouldRun) {
+        if (Test-NovaPackageWorkflowWhatIfEnabled -WorkflowContext $WorkflowContext) {
+            Write-NovaPackageWorkflowResult -WorkflowContext $WorkflowContext -WhatIfEnabled
+        }
+
+        return
+    }
+
+    Write-NovaPackageWorkflowResult -WorkflowContext $WorkflowContext -Artifacts $artifacts
+    return $artifacts
+}
+
+function Invoke-NovaPackageWorkflowProgress {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][pscustomobject]$WorkflowContext, [switch]$ShouldRun)
+
     $progressActivity = 'Creating Nova package artifacts'
-
     try {
         Invoke-NovaPackageWorkflowStep -Activity $progressActivity -Status (Get-NovaPackageValidationStatus -WorkflowContext $WorkflowContext) -PercentComplete 30 -Action {
             Invoke-NovaBuildValidation -WorkflowContext $WorkflowContext
         }
 
-        if (-not $ShouldRun) {
-            if ($whatIfEnabled) {
-                Write-NovaPackageWorkflowResult -WorkflowContext $WorkflowContext -WhatIfEnabled
-            }
-
-            return
-        }
-
-        $artifacts = Invoke-NovaPackageWorkflowStep -Activity $progressActivity -Status 'Creating package artifacts' -PercentComplete 85 -Action {
-            Invoke-NovaPackageArtifactCreation -WorkflowContext $WorkflowContext
-        }
+        return $ShouldRun ? (Invoke-NovaPackageWorkflowStep -Activity $progressActivity -Status 'Creating package artifacts' -PercentComplete 85 -Action {Invoke-NovaPackageArtifactCreation -WorkflowContext $WorkflowContext}) : $null
     } finally {
         Write-Progress -Activity $progressActivity -Completed
     }
-
-    Write-NovaPackageWorkflowResult -WorkflowContext $WorkflowContext -Artifacts $artifacts
-    return $artifacts
 }
 
 function Invoke-NovaPackageWorkflowStep {
@@ -89,59 +88,26 @@ function Write-NovaPackageWorkflowResult {
 function Get-NovaPackageWorkflowStatusMessage {
     [CmdletBinding()]
     [OutputType([string])]
-    param(
-        [Parameter(Mandatory)][pscustomobject]$WorkflowContext,
-        [Parameter(Mandatory)][int]$ArtifactCount,
-        [switch]$WhatIfEnabled
-    )
+    param([Parameter(Mandatory)][pscustomobject]$WorkflowContext, [Parameter(Mandatory)][int]$ArtifactCount, [switch]$WhatIfEnabled)
 
-    if ($WhatIfEnabled) {
-        return "Package plan ready for $( $WorkflowContext.ProjectInfo.ProjectName )"
-    }
-
-    if ($ArtifactCount -eq 1) {
-        return "Created 1 package artifact for $( $WorkflowContext.ProjectInfo.ProjectName )"
-    }
-
-    return "Created $ArtifactCount package artifacts for $( $WorkflowContext.ProjectInfo.ProjectName )"
+    $projectName = $WorkflowContext.ProjectInfo.ProjectName
+    $artifactText = $ArtifactCount -eq 1 ? '1 package artifact' : "$ArtifactCount package artifacts"
+    return $WhatIfEnabled ? "Package plan ready for $projectName" : "Created $artifactText for $projectName"
 }
 
 function Get-NovaPackageWorkflowResultTarget {
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][pscustomobject]$WorkflowContext,
-        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Artifacts,
-        [switch]$WhatIfEnabled
-    )
+    param([Parameter(Mandatory)][pscustomobject]$WorkflowContext, [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Artifacts, [switch]$WhatIfEnabled)
 
-    if ($WhatIfEnabled) {
-        return $WorkflowContext.Target
-    }
-
-    $resolvedOutputDirectories = @($Artifacts | ForEach-Object OutputDirectory | Sort-Object -Unique)
-    if ($resolvedOutputDirectories.Count -eq 0) {
-        return $WorkflowContext.Target
-    }
-
-    return ($resolvedOutputDirectories -join ', ')
+    $resolvedOutputDirectories = $WhatIfEnabled ? @() : @($Artifacts | ForEach-Object OutputDirectory | Sort-Object -Unique)
+    return $resolvedOutputDirectories.Count -eq 0 ? $WorkflowContext.Target : ($resolvedOutputDirectories -join ', ')
 }
 
 function Get-NovaPackageWorkflowNextStepLine {
     [CmdletBinding()]
     [OutputType([object[]])]
-    param(
-        [switch]$WhatIfEnabled
-    )
+    param([switch]$WhatIfEnabled)
 
-    if ($WhatIfEnabled) {
-        return @(
-            'Next step:'
-            'Run New-NovaModulePackage without -WhatIf when you are ready to create the package artifacts.'
-        )
-    }
-
-    return @(
-        'Next step:'
-        'Deploy-NovaPackage'
-    )
+    $stepLine = $WhatIfEnabled ? 'Run New-NovaModulePackage without -WhatIf when you are ready to create the package artifacts.' : 'Deploy-NovaPackage'
+    return @('Next step:', $stepLine)
 }

@@ -1,27 +1,29 @@
 function Get-NovaPackageWorkflowContext {
     [CmdletBinding()]
-    param(
-        [pscustomobject]$ProjectInfo,
-        [hashtable]$WorkflowParams = @{},
-        [switch]$SkipTestsRequested,
-        [switch]$OverrideWarningRequested
-    )
+    param([pscustomobject]$ProjectInfo, [hashtable]$WorkflowParams = @{}, [switch]$SkipTestsRequested, [switch]$OverrideWarningRequested)
 
     $projectInfo = Get-NovaPackageWorkflowProjectInfo -ProjectInfo $ProjectInfo
     $packageMetadataList = @(Get-NovaPackageMetadataList -ProjectInfo $projectInfo)
-    foreach ($packageMetadata in $packageMetadataList) {
-        Assert-NovaPackageMetadata -PackageMetadata $packageMetadata
-    }
+    $packageMetadataList | ForEach-Object {Assert-NovaPackageMetadata -PackageMetadata $_}
 
-    return [pscustomobject]@{
+    return [pscustomobject]([ordered]@{
         ProjectInfo = $projectInfo
         WorkflowParams = $WorkflowParams
         SkipTestsRequested = $SkipTestsRequested.IsPresent
         OverrideWarningRequested = $OverrideWarningRequested.IsPresent
         PackageMetadataList = $packageMetadataList
+    } + (Get-NovaPackageWorkflowDerivedField -PackageMetadataList $packageMetadataList -SkipTestsRequested:$SkipTestsRequested))
+}
+
+function Get-NovaPackageWorkflowDerivedField {
+    [CmdletBinding()]
+    [OutputType([System.Collections.Specialized.OrderedDictionary])]
+    param([Parameter(Mandatory)][object[]]$PackageMetadataList, [switch]$SkipTestsRequested)
+
+    return [ordered]@{
         ModulePath = Get-NovaPackageWorkflowModulePath
-        Target = Get-NovaPackageWorkflowTarget -PackageMetadataList $packageMetadataList
-        Operation = Get-NovaPackageWorkflowOperation -PackageMetadataList $packageMetadataList -SkipTestsRequested:$SkipTestsRequested
+        Target = Get-NovaPackageWorkflowTarget -PackageMetadataList $PackageMetadataList
+        Operation = Get-NovaPackageWorkflowOperation -PackageMetadataList $PackageMetadataList -SkipTestsRequested:$SkipTestsRequested
     }
 }
 
@@ -57,20 +59,9 @@ function Get-NovaPackageWorkflowTarget {
 function Get-NovaPackageWorkflowOperation {
     [CmdletBinding()]
     [OutputType([string])]
-    param(
-        [Parameter(Mandatory)][object[]]$PackageMetadataList,
-        [switch]$SkipTestsRequested
-    )
+    param([Parameter(Mandatory)][object[]]$PackageMetadataList, [switch]$SkipTestsRequested)
 
-    $validationText = if ($SkipTestsRequested) {
-        'built module output with tests skipped'
-    } else {
-        'built and tested module output'
-    }
-
-    if (@($PackageMetadataList).Count -eq 1) {
-        return "Create $( $PackageMetadataList[0].Type ) package from $validationText"
-    }
-
-    return "Create package artifacts from $validationText"
+    $validationText = $SkipTestsRequested ? 'built module output with tests skipped' : 'built and tested module output'
+    $subject = @($PackageMetadataList).Count -eq 1 ? "$( $PackageMetadataList[0].Type ) package" : 'package artifacts'
+    return "Create $subject from $validationText"
 }
