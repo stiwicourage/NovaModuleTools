@@ -1,15 +1,9 @@
 function Get-NovaPackageUploadRequestParameterMap {
     [CmdletBinding()]
     [OutputType([hashtable])]
-    param(
-        [Parameter(Mandatory)][pscustomobject]$UploadArtifact
-    )
+    param([Parameter(Mandatory)][pscustomobject]$UploadArtifact)
 
-    $parameters = @{
-        Uri = $UploadArtifact.UploadUrl
-        Method = 'Put'
-        InFile = $UploadArtifact.PackagePath
-    }
+    $parameters = @{Uri = $UploadArtifact.UploadUrl; Method = 'Put'; InFile = $UploadArtifact.PackagePath}
     if (@($UploadArtifact.Headers.Keys).Count -gt 0) {
         $parameters.Headers = $UploadArtifact.Headers
     }
@@ -20,9 +14,7 @@ function Get-NovaPackageUploadRequestParameterMap {
 function Add-NovaLegacyWebRequestOption {
     [CmdletBinding()]
     [OutputType([hashtable])]
-    param(
-        [Parameter(Mandatory)][hashtable]$Parameters
-    )
+    param([Parameter(Mandatory)][hashtable]$Parameters)
 
     $webRequestCommand = Get-Command -Name Invoke-WebRequest -CommandType Cmdlet -ErrorAction Stop
     if ( $webRequestCommand.Parameters.ContainsKey('UseBasicParsing')) {
@@ -34,9 +26,7 @@ function Add-NovaLegacyWebRequestOption {
 
 function Invoke-NovaPackageUploadRequest {
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][pscustomobject]$UploadArtifact
-    )
+    param([Parameter(Mandatory)][pscustomobject]$UploadArtifact)
 
     $parameters = Get-NovaPackageUploadRequestParameterMap -UploadArtifact $UploadArtifact
     $parameters = Add-NovaLegacyWebRequestOption -Parameters $parameters

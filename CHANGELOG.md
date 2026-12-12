@@ -42,6 +42,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   secrets, error records, settings paths and build validation are split into smaller helpers without behavior changes.
 - The internal package metadata, workflow, content-type, nuspec, repository and upload authentication helpers are split
   into smaller focused helpers with unchanged behavior, improving maintainability.
+- The internal package upload, archive, artifact creation and output-directory helpers are split into smaller focused
+  helpers with unchanged behavior, improving maintainability.
 - The internal test workflow is split into focused helpers, with source-mirrored tests for the extracted files, making
   progress handling and test maintenance easier to follow without changing the public workflow.
 - The internal test workflow context builder is split into small single-purpose helpers, improving maintainability

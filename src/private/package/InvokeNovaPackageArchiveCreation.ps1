@@ -1,10 +1,7 @@
 function Invoke-NovaPackageArchiveCreation {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'New-NovaModulePackage performs the user-facing ShouldProcess confirmation before calling internal archive creation helpers.')]
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][string]$PackagePath,
-        [Parameter(Mandatory)][scriptblock]$EntryWriter
-    )
+    param([Parameter(Mandatory)][string]$PackagePath, [Parameter(Mandatory)][scriptblock]$EntryWriter)
 
     Remove-Item -LiteralPath $PackagePath -Force -ErrorAction SilentlyContinue
     $fileStream = [System.IO.File]::Open($PackagePath, [System.IO.FileMode]::CreateNew)

@@ -1,26 +1,29 @@
 function Invoke-NovaPackageUploadWorkflow {
     [CmdletBinding()]
     [OutputType([object[]])]
-    param(
-        [Parameter(Mandatory)][pscustomobject]$WorkflowContext,
-        [object[]]$UploadArtifactList = @()
-    )
+    param([Parameter(Mandatory)][pscustomobject]$WorkflowContext, [object[]]$UploadArtifactList = @())
 
     $resolvedUploadArtifactList = @(Get-NovaResolvedPackageUploadArtifactList -WorkflowContext $WorkflowContext -UploadArtifactList $UploadArtifactList)
     if ($resolvedUploadArtifactList.Count -eq 0) {
         return @()
     }
 
-    $uploadResult = @()
-    $artifactCount = $resolvedUploadArtifactList.Count
     try {
-        for ($index = 0; $index -lt $artifactCount; $index++) {
-            $uploadArtifact = $resolvedUploadArtifactList[$index]
-            Write-NovaPackageUploadProgress -UploadArtifact $uploadArtifact -CurrentIndex ($index + 1) -TotalCount $artifactCount
-            $uploadResult += Invoke-NovaPackageArtifactUpload -UploadArtifact $uploadArtifact
-        }
+        return @(Invoke-NovaPackageUploadArtifactSequence -UploadArtifactList $resolvedUploadArtifactList)
     } finally {
         Complete-NovaPackageUploadProgress
+    }
+}
+
+function Invoke-NovaPackageUploadArtifactSequence {
+    [CmdletBinding()]
+    [OutputType([object[]])]
+    param([Parameter(Mandatory)][object[]]$UploadArtifactList)
+
+    $uploadResult = @()
+    for ($index = 0; $index -lt $UploadArtifactList.Count; $index++) {
+        Write-NovaPackageUploadProgress -UploadArtifact $UploadArtifactList[$index] -CurrentIndex ($index + 1) -TotalCount $UploadArtifactList.Count
+        $uploadResult += Invoke-NovaPackageArtifactUpload -UploadArtifact $UploadArtifactList[$index]
     }
 
     return $uploadResult
@@ -43,17 +46,10 @@ function Get-NovaResolvedPackageUploadArtifactList {
 
 function Write-NovaPackageUploadProgress {
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][object]$UploadArtifact,
-        [Parameter(Mandatory)][int]$CurrentIndex,
-        [Parameter(Mandatory)][int]$TotalCount
-    )
+    param([Parameter(Mandatory)][object]$UploadArtifact, [Parameter(Mandatory)][int]$CurrentIndex, [Parameter(Mandatory)][int]$TotalCount)
 
     $percentComplete = [int](($CurrentIndex - 1) * 100 / $TotalCount)
-    $status = "Uploading $( $UploadArtifact.PackageFileName ) ($CurrentIndex of $TotalCount)"
-    if ([string]::IsNullOrWhiteSpace([string]$UploadArtifact.PackageFileName)) {
-        $status = "Uploading artifact $CurrentIndex of $TotalCount"
-    }
+    $status = [string]::IsNullOrWhiteSpace([string]$UploadArtifact.PackageFileName) ? "Uploading artifact $CurrentIndex of $TotalCount" : "Uploading $( $UploadArtifact.PackageFileName ) ($CurrentIndex of $TotalCount)"
 
     Write-Progress -Activity 'Uploading package artifacts' -Status $status -PercentComplete $percentComplete
 }

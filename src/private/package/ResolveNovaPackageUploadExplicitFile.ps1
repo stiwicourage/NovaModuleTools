@@ -1,9 +1,6 @@
 function Resolve-NovaPackageUploadExplicitFile {
     [CmdletBinding()]
-    param(
-        [string[]]$RequestedPackageTypeList,
-        [Parameter(Mandatory)][string]$PackagePath
-    )
+    param([string[]]$RequestedPackageTypeList, [Parameter(Mandatory)][string]$PackagePath)
 
     if (-not (Test-Path -LiteralPath $PackagePath -PathType Leaf)) {
         Stop-NovaOperation -Message "Package file not found: $PackagePath" -ErrorId 'Nova.Environment.PackageUploadFileNotFound' -Category ObjectNotFound -TargetObject $PackagePath

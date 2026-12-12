@@ -19,9 +19,7 @@ function Merge-NovaPackageSettingTable {
 function Get-NovaPackageSettingEntryList {
     [CmdletBinding()]
     [OutputType([object[]])]
-    param(
-        [AllowNull()]$Settings
-    )
+    param([AllowNull()]$Settings)
 
     if ($null -eq $Settings) {
         return @()
@@ -31,14 +29,7 @@ function Get-NovaPackageSettingEntryList {
         return @(Get-NovaDictionaryEntryList -Dictionary $Settings)
     }
 
-    return @(
-    $Settings.PSObject.Properties | ForEach-Object {
-        [pscustomobject]@{
-            Name = $_.Name
-            Value = $_.Value
-        }
-    }
-    )
+    return @($Settings.PSObject.Properties | ForEach-Object {[pscustomobject]@{Name = $_.Name; Value = $_.Value}})
 }
 
 function Get-NovaDictionaryEntryList {
@@ -48,12 +39,5 @@ function Get-NovaDictionaryEntryList {
         [Parameter(Mandatory)][System.Collections.IDictionary]$Dictionary
     )
 
-    return @(
-    $Dictionary.Keys | ForEach-Object {
-        [pscustomobject]@{
-            Name = $_
-            Value = $Dictionary[$_]
-        }
-    }
-    )
+    return @($Dictionary.Keys | ForEach-Object {[pscustomobject]@{Name = $_; Value = $Dictionary[$_]}})
 }

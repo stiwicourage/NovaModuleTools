@@ -3,24 +3,15 @@ function New-NovaPackageArtifacts {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Package artifacts is the established domain term for the requested collection.')]
     [CmdletBinding()]
     [OutputType([object[]])]
-    param(
-        [Parameter(Mandatory)][pscustomobject]$ProjectInfo,
-        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$PackageMetadataList
-    )
+    param([Parameter(Mandatory)][pscustomobject]$ProjectInfo, [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$PackageMetadataList)
 
     $resolvedPackageMetadataList = @($PackageMetadataList)
     if ($resolvedPackageMetadataList.Count -eq 0) {
         return @()
     }
 
-    foreach ($packageMetadata in $resolvedPackageMetadataList) {
-        Assert-NovaPackageMetadata -PackageMetadata $packageMetadata
-    }
+    $resolvedPackageMetadataList | ForEach-Object {Assert-NovaPackageMetadata -PackageMetadata $_}
 
     Initialize-NovaPackageOutputDirectory -ProjectInfo $ProjectInfo -PackageMetadataList $resolvedPackageMetadataList
-    return @(
-    $resolvedPackageMetadataList | ForEach-Object {
-        New-NovaPackageArtifact -ProjectInfo $ProjectInfo -PackageMetadata $_ -OutputDirectoryReady
-    }
-    )
+    return @($resolvedPackageMetadataList | ForEach-Object {New-NovaPackageArtifact -ProjectInfo $ProjectInfo -PackageMetadata $_ -OutputDirectoryReady})
 }
