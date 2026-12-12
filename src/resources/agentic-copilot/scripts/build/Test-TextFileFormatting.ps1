@@ -33,17 +33,11 @@ function Get-TextFileFormattingViolationList {
 function Get-TextFileFormattingTargetFileList {
     [CmdletBinding()]
     [OutputType([object[]])]
-    param(
-        [Parameter(Mandatory)][string]$ProjectRoot
-    )
+    param([Parameter(Mandatory)][string]$ProjectRoot)
 
     $rootFileList = @(Get-ChildItem -LiteralPath $ProjectRoot -Force -File | Where-Object {Test-TextFileFormattingCandidate -FileInfo $_})
-    $scopedFileList = foreach ($relativePath in @('.github', 'docs', 'scripts', 'src', 'tests')) {
-        $directoryPath = Join-Path $ProjectRoot $relativePath
-        if (-not (Test-Path -LiteralPath $directoryPath -PathType Container)) {
-            continue
-        }
-
+    $directoryList = @('.github', 'docs', 'scripts', 'src', 'tests') | ForEach-Object {Join-Path $ProjectRoot $_} | Where-Object {Test-Path -LiteralPath $_ -PathType Container}
+    $scopedFileList = foreach ($directoryPath in $directoryList) {
         Get-ChildItem -LiteralPath $directoryPath -Recurse -Force -File | Where-Object {Test-TextFileFormattingCandidate -FileInfo $_}
     }
 
@@ -57,22 +51,8 @@ function Test-TextFileFormattingCandidate {
         [Parameter(Mandatory)][System.IO.FileInfo]$FileInfo
     )
 
-    $allowedExtensionList = @(
-        '.md',
-        '.ps1',
-        '.psd1',
-        '.psm1',
-        '.json',
-        '.txt',
-        '.yml',
-        '.yaml',
-        '.html'
-    )
-    $allowedNameList = @(
-        '.gitignore',
-        '.gitattributes',
-        '.editorconfig'
-    )
+    $allowedExtensionList = @('.md', '.ps1', '.psd1', '.psm1', '.json', '.txt', '.yml', '.yaml', '.html')
+    $allowedNameList = @('.gitignore', '.gitattributes', '.editorconfig')
 
     return $allowedExtensionList -contains $FileInfo.Extension -or $allowedNameList -contains $FileInfo.Name
 }
@@ -99,15 +79,9 @@ function Test-TextFileFormattingContentHasSingleTrailingNewline {
 function Get-TextFileFormattingRelativePath {
     [CmdletBinding()]
     [OutputType([string])]
-    param(
-        [Parameter(Mandatory)][string]$ProjectRoot,
-        [Parameter(Mandatory)][string]$Path
-    )
+    param([Parameter(Mandatory)][string]$ProjectRoot, [Parameter(Mandatory)][string]$Path)
 
-    $trimCharacterList = [char[]]@(
-        [System.IO.Path]::DirectorySeparatorChar,
-        [System.IO.Path]::AltDirectorySeparatorChar
-    )
+    $trimCharacterList = [char[]]@([System.IO.Path]::DirectorySeparatorChar, [System.IO.Path]::AltDirectorySeparatorChar)
     $resolvedProjectRoot = [System.IO.Path]::GetFullPath($ProjectRoot).TrimEnd($trimCharacterList)
     $resolvedPath = [System.IO.Path]::GetFullPath($Path)
     if (-not $resolvedPath.StartsWith($resolvedProjectRoot, [System.StringComparison]::OrdinalIgnoreCase)) {
