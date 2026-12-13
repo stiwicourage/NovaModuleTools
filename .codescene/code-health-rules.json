@@ -21,7 +21,7 @@
         },
         {
           "name": "file_mean_cyclomatic_complexity_warning",
-          "value": "26"
+          "value": "3"
         },
         {
           "name": "function_complex_conditional_branches_alert",
