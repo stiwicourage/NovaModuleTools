@@ -94,29 +94,45 @@ function Invoke-NovaPublishWorkflowLocalImportStep {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][pscustomobject]$WorkflowContext,
-        [Parameter(Mandatory)][pscustomobject]$ResolvedResult
+        [Parameter(Mandatory)][pscustomobject]$State
     )
 
     $context = $WorkflowContext
-    $result = $ResolvedResult
-    Invoke-NovaPublishWorkflowStep -Activity (Get-NovaPublishWorkflowProgressActivity) -Status 'Importing the published local module' -PercentComplete 90 -Action {
-        $context.LocalPublishActivation.ManifestPath = Get-NovaPublishedLocalManifestPath -PublishInvocation $context.PublishInvocation
-        $result.LocalManifestPath = $context.LocalPublishActivation.ManifestPath
-        $null = & $context.LocalPublishActivation.ImportAction -ProjectName $context.PublishInvocation.Parameters.ProjectInfo.ProjectName -ManifestPath $context.LocalPublishActivation.ManifestPath
-    }
-    Write-Verbose "Module copy to local path complete and imported from $( $WorkflowContext.LocalPublishActivation.ManifestPath )"
+    $manifestPath = Get-NovaPublishedLocalManifestPath -PublishInvocation $context.PublishInvocation
+    $context.LocalPublishActivation.ManifestPath = $manifestPath
+    $State.ResolvedResult.LocalManifestPath = $manifestPath
+    Write-Progress -Activity (Get-NovaPublishWorkflowProgressActivity) -Status 'Importing the published local module' -PercentComplete 90
+    Add-NovaPublishWorkflowLocalSwapAction -WorkflowContext $context -State $State -ManifestPath $manifestPath
+    Write-Verbose "Module copy to local path will be imported from $manifestPath"
+}
+
+function Add-NovaPublishWorkflowLocalSwapAction
+{
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$WorkflowContext,
+        [Parameter(Mandatory)][pscustomobject]$State,
+        [Parameter(Mandatory)][string]$ManifestPath
+    )
+
+    $projectName = $WorkflowContext.PublishInvocation.Parameters.ProjectInfo.ProjectName
+    $importAction = $WorkflowContext.LocalPublishActivation.ImportAction
+    $manifestPath = $ManifestPath
+    $State.ModuleSwapActions.Add({ $null = & $importAction -ProjectName $projectName -ManifestPath $manifestPath }.GetNewClosure())
+    $State.ImportedLocalModule = $true
 }
 
 function Invoke-NovaPublishWorkflowBuiltModuleRefreshStep {
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory)][pscustomobject]$WorkflowContext
+        [Parameter(Mandatory)][pscustomobject]$WorkflowContext,
+        [Parameter(Mandatory)][pscustomobject]$State
     )
 
-    $projectInfo = $WorkflowContext.ProjectInfo
-    Invoke-NovaPublishWorkflowStep -Activity (Get-NovaPublishWorkflowProgressActivity) -Status 'Refreshing the current session with the built module' -PercentComplete 98 -Action {
-        $null = Import-NovaBuiltModuleForCi -ProjectInfo $projectInfo
-    }
+    $restoreAction = Get-NovaBuiltModuleCiRestoreAction -ProjectInfo $WorkflowContext.ProjectInfo
+    Write-Progress -Activity (Get-NovaPublishWorkflowProgressActivity) -Status 'Refreshing the current session with the built module' -PercentComplete 98
+    $State.ModuleSwapActions.Add({ $null = & $restoreAction }.GetNewClosure())
+    $State.RestoredBuiltModule = $true
 }
 
 function Invoke-NovaPublishWorkflowFollowUpPhase {
@@ -127,12 +143,10 @@ function Invoke-NovaPublishWorkflowFollowUpPhase {
     )
 
     if (Test-NovaPublishWorkflowShouldImportLocalModule -WorkflowContext $WorkflowContext -ShouldRun:$State.ShouldRun) {
-        Invoke-NovaPublishWorkflowLocalImportStep -WorkflowContext $WorkflowContext -ResolvedResult $State.ResolvedResult
-        $State.ImportedLocalModule = $true
+        Invoke-NovaPublishWorkflowLocalImportStep -WorkflowContext $WorkflowContext -State $State
     }
     if ($State.ShouldRun -and (Test-NovaPublishWorkflowContinuousIntegrationRequested -WorkflowContext $WorkflowContext)) {
-        Invoke-NovaPublishWorkflowBuiltModuleRefreshStep -WorkflowContext $WorkflowContext
-        $State.RestoredBuiltModule = $true
+        Invoke-NovaPublishWorkflowBuiltModuleRefreshStep -WorkflowContext $WorkflowContext -State $State
     }
 }
 
@@ -166,6 +180,7 @@ function Get-NovaPublishWorkflowState {
         ResolvedResult = Get-NovaPublishWorkflowResolvedResult -WorkflowContext $WorkflowContext -WhatIfEnabled:$whatIfEnabled
         ImportedLocalModule = $false
         RestoredBuiltModule = $false
+        ModuleSwapActions = [System.Collections.Generic.List[scriptblock]]::new()
     }
 }
 
@@ -180,7 +195,23 @@ function Invoke-NovaPublishWorkflow {
     $messageWriter = (Get-Command -Name Write-Message -CommandType Function -ErrorAction Stop).ScriptBlock
     $resultWriter = (Get-Command -Name Write-NovaPublishWorkflowResolvedResult -CommandType Function -ErrorAction Stop).ScriptBlock
     Invoke-NovaPublishWorkflowSequence -WorkflowContext $WorkflowContext -State $state
-    & $resultWriter -Result $state.ResolvedResult -MessageWriter $messageWriter -ImportedLocalModule:$state.ImportedLocalModule -RestoredBuiltModule:$state.RestoredBuiltModule
+    $optionalLines = @(Get-NovaPublishWorkflowOptionalMessageLine -Result $state.ResolvedResult -ImportedLocalModule:$state.ImportedLocalModule -RestoredBuiltModule:$state.RestoredBuiltModule)
+    Invoke-NovaPublishWorkflowModuleSwap -SwapAction $state.ModuleSwapActions
+    & $resultWriter -Result $state.ResolvedResult -MessageWriter $messageWriter -OptionalLine $optionalLines
+}
+
+function Invoke-NovaPublishWorkflowModuleSwap
+{
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][AllowEmptyCollection()][System.Collections.Generic.List[scriptblock]]$SwapAction
+    )
+
+    # Replacing the module session removes this module's private functions, so it must be the last thing that runs by name.
+    foreach ($action in $SwapAction)
+    {
+        & $action
+    }
 }
 
 function Get-NovaPublishWorkflowValidationStatus {

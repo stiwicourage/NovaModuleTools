@@ -30,17 +30,24 @@ function Test-NovaBuild {
     $script:integrationTestCalls += 1
 }
 
-function Update-NovaModuleVersion {
-    param()
+function Get-NovaVersionUpdateWorkflowContext
+{
+    param($ProjectRoot, [switch]$PreviewRelease, [switch]$ContinuousIntegrationRequested, [switch]$OverrideWarningRequested)
+}
+
+function Complete-NovaModuleVersionUpdate
+{
+    param($WorkflowContext, [switch]$ShouldRun, [switch]$WhatIfEnabled)
 
     $script:versionCalls += 1
     return [pscustomobject]@{Version = '1.0.0'}
 }
 
-function Import-NovaBuiltModuleForCi {
+function Get-NovaBuiltModuleCiRestoreAction
+{
     param($ProjectInfo)
 
-    $script:restoreCalls += 1
+    return { $script:restoreCalls += 1 }
 }
 
 function Write-Message {

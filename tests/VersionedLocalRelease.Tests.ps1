@@ -3,6 +3,7 @@ BeforeAll {
     $projectRoot = Split-Path -Parent $PSScriptRoot
     . (Join-Path $projectRoot 'src/private/release/InvokeNovaReleaseWorkflow.ps1')
     . (Join-Path $projectRoot 'src/private/release/WriteNovaReleaseWorkflowResolvedResult.ps1')
+    . (Join-Path $projectRoot 'src/private/release/InvokeNovaReleaseVersionUpdate.ps1')
     . (Join-Path $projectRoot 'src/private/release/GetNovaReleaseWorkflowResolvedResult.ps1')
     . (Join-Path $projectRoot 'tests/private/release/InvokeNovaReleaseWorkflow.TestSupport.ps1')
     . (Join-Path $projectRoot 'src/private/shared/ImportNovaBuiltModuleForCi.ps1')
@@ -24,7 +25,8 @@ Describe 'Versioned local release' -Tag 'LocalPublication' {
             $builtVersion = if ($script:buildCalls -eq 1) { '1.2.3' } else { '1.2.4' }
             Set-Content -LiteralPath $script:manifestPath -Value "@{RootModule='NovaReleaseFixture.psm1'; ModuleVersion='$builtVersion'; PrivateData=@{PSData=@{Prerelease='preview'}}}"
         }
-        Mock Update-NovaModuleVersion { return [pscustomobject]@{NewVersion='1.2.4-preview'} }
+        Mock Get-NovaVersionUpdateWorkflowContext { }
+        Mock Complete-NovaModuleVersionUpdate { return [pscustomobject]@{ NewVersion = '1.2.4-preview' } }
         Mock Write-Message {}
         Mock Write-Progress {}
         $project = [pscustomobject]@{ProjectName='NovaReleaseFixture'; OutputModuleDir=$builtDirectory; Version='1.2.3'}

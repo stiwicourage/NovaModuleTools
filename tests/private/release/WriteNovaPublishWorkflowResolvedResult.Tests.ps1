@@ -33,8 +33,9 @@ Describe 'Write-NovaPublishWorkflowResolvedResult' {
 
     It 'adds the skip-tests, imported-module and restored-module lines before the next steps' {
         $script:result.SkipTestsRequested = $true
+        $optionalLines = Get-NovaPublishWorkflowOptionalMessageLine -Result $script:result -ImportedLocalModule -RestoredBuiltModule
 
-        Write-NovaPublishWorkflowResolvedResult -Result $script:result -MessageWriter $script:writer -ImportedLocalModule -RestoredBuiltModule
+        Write-NovaPublishWorkflowResolvedResult -Result $script:result -MessageWriter $script:writer -OptionalLine $optionalLines
 
         $script:lines | Should -Be @(
             'Published Nova module: Demo'
@@ -50,9 +51,8 @@ Describe 'Write-NovaPublishWorkflowResolvedResult' {
     It 'omits the imported-module line when no manifest path is known' {
         $script:result.LocalManifestPath = $null
 
-        Write-NovaPublishWorkflowResolvedResult -Result $script:result -MessageWriter $script:writer -ImportedLocalModule
+        $optionalLines = @(Get-NovaPublishWorkflowOptionalMessageLine -Result $script:result -ImportedLocalModule)
 
-        $script:lines | Should -Not -Contain 'The published local module is loaded from .'
-        $script:lines.Count | Should -Be 4
+        $optionalLines.Count | Should -Be 0
     }
 }

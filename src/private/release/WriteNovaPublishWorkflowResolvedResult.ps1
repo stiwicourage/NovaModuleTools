@@ -3,14 +3,13 @@ function Write-NovaPublishWorkflowResolvedResult {
     param(
         [Parameter(Mandatory)][pscustomobject]$Result,
         [Parameter(Mandatory)][scriptblock]$MessageWriter,
-        [switch]$ImportedLocalModule,
-        [switch]$RestoredBuiltModule
+        [object[]]$OptionalLine = @()
     )
 
     & $MessageWriter $Result.StatusMessage -color Green
     & $MessageWriter "Publish target: $( $Result.PublishTarget )"
-    $optionalLines = @(Get-NovaPublishWorkflowOptionalMessageLine -Result $Result -ImportedLocalModule:$ImportedLocalModule -RestoredBuiltModule:$RestoredBuiltModule)
-    foreach ($line in $optionalLines + $Result.NextStepLines) {
+    foreach ($line in $OptionalLine + $Result.NextStepLines)
+    {
         & $MessageWriter $line
     }
 }

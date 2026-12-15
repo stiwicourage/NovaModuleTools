@@ -21,6 +21,38 @@ function Get-NovaBuiltModuleManifestPathForCi {
     return Join-Path $ProjectInfo.OutputModuleDir "$( $ProjectInfo.ProjectName ).psd1"
 }
 
+function Get-NovaBuiltModuleCiRestoreAction
+{
+    [CmdletBinding()]
+    [OutputType([scriptblock])]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$ProjectInfo
+    )
+
+    $moduleManifestPath = Get-NovaBuiltModuleManifestPathForCi -ProjectInfo $ProjectInfo
+    if (-not (Test-Path -LiteralPath $moduleManifestPath))
+    {
+        throw "Built module manifest not found: $moduleManifestPath"
+    }
+
+    return Get-NovaBuiltModuleCiRestoreScript -ModuleName $ProjectInfo.ProjectName -ManifestPath $moduleManifestPath
+}
+
+function Get-NovaBuiltModuleCiRestoreScript
+{
+    [CmdletBinding()]
+    [OutputType([scriptblock])]
+    param(
+        [Parameter(Mandatory)][string]$ModuleName,
+        [Parameter(Mandatory)][string]$ManifestPath
+    )
+
+    $quotedName = $ModuleName.Replace("'", "''")
+    $quotedPath = $ManifestPath.Replace("'", "''")
+    # Only built-in commands: the action must keep working after it removes the module that created it.
+    return [scriptblock]::Create("Get-Module -Name '$quotedName' -All | Remove-Module -Force -ErrorAction SilentlyContinue; Import-Module -Name '$quotedPath' -Force -Global -PassThru -ErrorAction Stop")
+}
+
 function Import-NovaBuiltModuleForCi {
     [CmdletBinding()]
     param(
@@ -29,11 +61,5 @@ function Import-NovaBuiltModuleForCi {
     )
 
     $resolvedProjectInfo = Resolve-NovaCiProjectInfo -ProjectRoot $ProjectRoot -ProjectInfo $ProjectInfo
-    $moduleManifestPath = Get-NovaBuiltModuleManifestPathForCi -ProjectInfo $resolvedProjectInfo
-    if (-not (Test-Path -LiteralPath $moduleManifestPath)) {
-        throw "Built module manifest not found: $moduleManifestPath"
-    }
-
-    Get-Module -Name $resolvedProjectInfo.ProjectName -All | Remove-Module -Force -ErrorAction SilentlyContinue
-    return Import-Module -Name $moduleManifestPath -Force -Global -PassThru -ErrorAction Stop
+    return & (Get-NovaBuiltModuleCiRestoreAction -ProjectInfo $resolvedProjectInfo)
 }

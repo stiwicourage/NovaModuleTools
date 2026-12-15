@@ -59,7 +59,8 @@ function Get-NovaReleaseWorkflowParameterSet {
 
     return @{
         CiParams = $ciParams
-        BuildParams = Get-NovaReleaseWorkflowStageParameterMap -WorkflowContext $WorkflowContext -WorkflowParams $ciParams
+        # Nested builds must not refresh the session themselves: replacing the module mid-release would remove the helpers the rest of the workflow calls by name.
+        BuildParams = Get-NovaReleaseWorkflowStageParameterMap -WorkflowContext $WorkflowContext -WorkflowParams $workflowParams
         TestParams = Get-NovaReleaseWorkflowStageParameterMap -WorkflowContext $WorkflowContext -WorkflowParams $workflowParams
     }
 }
@@ -151,25 +152,36 @@ function Invoke-NovaReleasePublishPhase {
     }
 
     Invoke-NovaReleasePublishStep -WorkflowContext $WorkflowContext -Plan $Plan -Activity $Activity
-    Invoke-NovaReleaseRefreshStep -WorkflowContext $WorkflowContext -Plan $Plan -Activity $Activity
+    Write-NovaReleaseRefreshProgress -Plan $Plan -Activity $Activity
 }
 
-function Invoke-NovaReleaseRefreshStep {
+function Write-NovaReleaseRefreshProgress
+{
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory)][pscustomobject]$WorkflowContext,
         [Parameter(Mandatory)][pscustomobject]$Plan,
         [Parameter(Mandatory)][string]$Activity
     )
 
+    if ($Plan.ShouldRestoreBuiltModule)
+    {
+        Write-Progress -Activity $Activity -Status 'Refreshing the current session with the built module' -PercentComplete 98
+    }
+}
+
+function Get-NovaReleaseWorkflowRestoreAction
+{
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$WorkflowContext,
+        [Parameter(Mandatory)][pscustomobject]$Plan
+    )
+
     if (-not $Plan.ShouldRestoreBuiltModule) {
-        return
+        return $null
     }
 
-    $projectInfo = $WorkflowContext.ProjectInfo
-    Invoke-NovaReleaseWorkflowStep -Activity $Activity -Status 'Refreshing the current session with the built module' -PercentComplete 98 -Action {
-        $null = Import-NovaBuiltModuleForCi -ProjectInfo $projectInfo
-    }
+    return Get-NovaBuiltModuleCiRestoreAction -ProjectInfo $WorkflowContext.ProjectInfo
 }
 
 function Invoke-NovaReleaseVersionStep {
@@ -179,10 +191,10 @@ function Invoke-NovaReleaseVersionStep {
         [Parameter(Mandatory)][string]$Activity
     )
 
-    $ciParams = $Plan.CiParams
+    $versionParams = $Plan.CiParams
     $status = Get-NovaReleaseVersionStepStatus -WhatIfEnabled:$Plan.WhatIfEnabled
     Invoke-NovaReleaseWorkflowStep -Activity $Activity -Status $status -PercentComplete 55 -Action {
-        Update-NovaModuleVersion @ciParams
+        Invoke-NovaReleaseVersionUpdate -VersionParams $versionParams
     }
 }
 
@@ -238,8 +250,27 @@ function Invoke-NovaReleaseWorkflow {
     $resultWriter = Get-NovaReleaseWorkflowFunctionScript -Name Write-NovaReleaseWorkflowResolvedResult
 
     $versionResult = Invoke-NovaReleaseSequence -WorkflowContext $WorkflowContext -Plan $plan -Activity $progressActivity
-    & $resultWriter -Result $resolvedResult -MessageWriter $messageWriter -VersionResult $versionResult -ShouldRestoreBuiltModule:$plan.ShouldRestoreBuiltModule
+    $output = Get-NovaReleaseWorkflowOutput -Result $resolvedResult -VersionResult $versionResult -ShouldRestoreBuiltModule:$plan.ShouldRestoreBuiltModule
+    Complete-NovaReleaseWorkflowOutput -RestoreAction (Get-NovaReleaseWorkflowRestoreAction -WorkflowContext $WorkflowContext -Plan $plan) -ResultWriter $resultWriter -Output $output -MessageWriter $messageWriter
     return $versionResult
+}
+
+function Complete-NovaReleaseWorkflowOutput
+{
+    [CmdletBinding()]
+    param(
+        [AllowNull()][scriptblock]$RestoreAction,
+        [Parameter(Mandatory)][scriptblock]$ResultWriter,
+        [Parameter(Mandatory)][pscustomobject]$Output,
+        [Parameter(Mandatory)][scriptblock]$MessageWriter
+    )
+
+    # Replacing the module session removes private helpers, so it must be the last by-name step.
+    if ($null -ne $RestoreAction)
+    {
+        $null = & $RestoreAction
+    }
+    & $ResultWriter -Output $Output -MessageWriter $MessageWriter
 }
 
 function Invoke-NovaReleaseWorkflowStep {

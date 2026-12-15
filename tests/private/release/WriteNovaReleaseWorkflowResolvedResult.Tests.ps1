@@ -18,7 +18,7 @@ Describe 'Write-NovaReleaseWorkflowResolvedResult' {
     }
 
     It 'writes a green released message with the resolved version followed by target and next steps' {
-        Write-NovaReleaseWorkflowResolvedResult -Result $script:result -MessageWriter $script:writer -VersionResult ([pscustomobject]@{NewVersion = '1.2.3'})
+        Write-NovaReleaseWorkflowResolvedResult -Output (Get-NovaReleaseWorkflowOutput -Result $script:result -VersionResult ([pscustomobject]@{ NewVersion = '1.2.3' })) -MessageWriter $script:writer
 
         $script:lines[0] | Should -Match '^Released Nova module: Demo.*\|Green$'
         $script:lines[1..3] | Should -Be @('Publish target: /modules|', 'Next step:|', 'Do something|')
@@ -27,7 +27,7 @@ Describe 'Write-NovaReleaseWorkflowResolvedResult' {
     It 'writes a plan-ready message in WhatIf mode' {
         $script:result.WhatIfEnabled = $true
 
-        Write-NovaReleaseWorkflowResolvedResult -Result $script:result -MessageWriter $script:writer -VersionResult $null
+        Write-NovaReleaseWorkflowResolvedResult -Output (Get-NovaReleaseWorkflowOutput -Result $script:result -VersionResult $null) -MessageWriter $script:writer
 
         $script:lines[0] | Should -Be 'Release plan ready for Demo|Green'
     }
@@ -35,7 +35,7 @@ Describe 'Write-NovaReleaseWorkflowResolvedResult' {
     It 'adds the skip-tests and restored-module lines between the target and next steps' {
         $script:result.SkipTestsRequested = $true
 
-        Write-NovaReleaseWorkflowResolvedResult -Result $script:result -MessageWriter $script:writer -VersionResult $null -ShouldRestoreBuiltModule
+        Write-NovaReleaseWorkflowResolvedResult -Output (Get-NovaReleaseWorkflowOutput -Result $script:result -VersionResult $null -ShouldRestoreBuiltModule) -MessageWriter $script:writer
 
         $script:lines[1..5] | Should -Be @(
             'Publish target: /modules|'
