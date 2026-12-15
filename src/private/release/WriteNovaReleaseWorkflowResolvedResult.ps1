@@ -1,16 +1,30 @@
-function Write-NovaReleaseWorkflowResolvedResult {
+function Get-NovaReleaseWorkflowOutput
+{
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][pscustomobject]$Result,
-        [Parameter(Mandatory)][scriptblock]$MessageWriter,
         [AllowNull()][object]$VersionResult,
         [switch]$ShouldRestoreBuiltModule
     )
 
     $resolvedVersion = Get-NovaReleaseWorkflowResultVersion -VersionResult $VersionResult
-    $statusMessage = Get-NovaReleaseWorkflowStatusMessage -ProjectInfo $Result.ProjectInfo -Version $resolvedVersion -WhatIfEnabled:$Result.WhatIfEnabled
-    & $MessageWriter $statusMessage -color Green
-    foreach ($line in Get-NovaReleaseWorkflowDetailLine -Result $Result -ShouldRestoreBuiltModule:$ShouldRestoreBuiltModule) {
+    return [pscustomobject]@{
+        StatusMessage = Get-NovaReleaseWorkflowStatusMessage -ProjectInfo $Result.ProjectInfo -Version $resolvedVersion -WhatIfEnabled:$Result.WhatIfEnabled
+        DetailLine = @(Get-NovaReleaseWorkflowDetailLine -Result $Result -ShouldRestoreBuiltModule:$ShouldRestoreBuiltModule)
+    }
+}
+
+function Write-NovaReleaseWorkflowResolvedResult
+{
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$Output,
+        [Parameter(Mandatory)][scriptblock]$MessageWriter
+    )
+
+    & $MessageWriter $Output.StatusMessage -color Green
+    foreach ($line in $Output.DetailLine)
+    {
         & $MessageWriter $line
     }
 }

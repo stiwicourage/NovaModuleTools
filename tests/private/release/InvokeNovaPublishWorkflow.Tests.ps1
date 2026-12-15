@@ -4,6 +4,7 @@ BeforeAll {
     . (Join-Path $projectRoot 'src/private/release/WriteNovaPublishWorkflowResolvedResult.ps1')
     . (Join-Path $projectRoot 'src/private/release/GetNovaPublishWorkflowResolvedResult.ps1')
     . (Join-Path $projectRoot 'src/private/release/GetNovaPublishedLocalManifestPath.ps1')
+    . (Join-Path $projectRoot 'src/private/shared/ImportNovaBuiltModuleForCi.ps1')
     . (Join-Path $PSScriptRoot 'InvokeNovaPublishWorkflow.TestSupport.ps1')
 }
 
@@ -128,8 +129,10 @@ Describe 'Invoke-NovaPublishWorkflow' -Tag 'LocalPublication' {
             SkipTestsRequested = $true
             ContinuousIntegrationRequested = $true
         }
+        Mock Get-NovaBuiltModuleCiRestoreAction { { $script:ciImportCalls += 1 } }
         Invoke-NovaPublishWorkflow -WorkflowContext $ctx -ShouldRun
         $script:localImportCalls | Should -Be 1
+        $script:ciImportCalls | Should -Be 1
         $script:importedManifest | Should -Be '/m/Mod/1.2.4/Mod.psd1'
         $script:importedProject | Should -Be 'Mod'
         Should -Invoke Get-NovaPublishedLocalManifestPath -Times 1
@@ -181,10 +184,30 @@ Describe 'Invoke-NovaPublishWorkflow' -Tag 'LocalPublication' {
         ($script:messages | Where-Object {$_.Text -eq 'Run Publish-NovaModule without -WhatIf when you are ready to publish the module.'}).Count | Should -Be 1
     }
 
-    It 'still writes the result after the local publish import refreshes the module session' {
-        $originalStatusMessage = (Get-Command -Name Get-NovaPublishWorkflowStatusMessage -CommandType Function).ScriptBlock
-        $originalNextStepLine = (Get-Command -Name Get-NovaPublishWorkflowNextStepLine -CommandType Function).ScriptBlock
-        Mock Invoke-NovaBuildValidation {$script:validationCalls += 1}
+    It 'replaces the module session only after everything else and still writes the result' {
+        $script:order = @()
+        $script:swapped = $false
+        $originalActivity = (Get-Command -Name Get-NovaPublishWorkflowProgressActivity -CommandType Function).ScriptBlock
+        $originalCiCheck = (Get-Command -Name Test-NovaPublishWorkflowContinuousIntegrationRequested -CommandType Function).ScriptBlock
+        Mock Invoke-NovaBuildValidation { $script:validationCalls += 1 }
+        Mock Get-NovaBuiltModuleCiRestoreAction {
+            { $script:order += 'restore'; $script:swapped = $true }
+        }
+        Set-Item -Path Function:\Get-NovaPublishWorkflowProgressActivity -Value {
+            if ($script:swapped)
+            {
+                throw 'Get-NovaPublishWorkflowProgressActivity is not available after the module session refresh'
+            }
+            return 'Running Nova publish workflow'
+        }
+        Set-Item -Path Function:\Test-NovaPublishWorkflowContinuousIntegrationRequested -Value {
+            param($WorkflowContext)
+            if ($script:swapped)
+            {
+                throw 'Test-NovaPublishWorkflowContinuousIntegrationRequested is not available after the module session refresh'
+            }
+            return $WorkflowContext.ContinuousIntegrationRequested
+        }
         $ctx = [pscustomobject]@{
             PublishParams = @{}
             PublishInvocation = [pscustomobject]@{
@@ -197,65 +220,31 @@ Describe 'Invoke-NovaPublishWorkflow' -Tag 'LocalPublication' {
                 ManifestPath='/m/NovaModuleTools.psd1'
                 ImportAction = {
                     param($ProjectName,$ManifestPath)
-                    $script:localImportCalls += 1
+                    $script:order += 'import'
+                    $script:swapped = $true
                     $script:importedProject = $ProjectName
                     $script:importedManifest = $ManifestPath
-                    Remove-Item Function:\Get-NovaPublishWorkflowStatusMessage -ErrorAction SilentlyContinue
-                    Remove-Item Function:\Get-NovaPublishWorkflowNextStepLine -ErrorAction SilentlyContinue
                 }
             }
             ProjectInfo = [pscustomobject]@{ProjectName = 'NovaModuleTools'}
             WorkflowParams = @{}
             SkipTestsRequested = $true
-            ContinuousIntegrationRequested = $false
-        }
-
-        try {
-            { Invoke-NovaPublishWorkflow -WorkflowContext $ctx -ShouldRun } | Should -Not -Throw
-
-            $script:localImportCalls | Should -Be 1
-            $script:importedProject | Should -Be 'NovaModuleTools'
-            $script:importedManifest | Should -Be '/m/NovaModuleTools.psd1'
-            ($script:messages | Where-Object {$_.Text -eq 'Published Nova module: NovaModuleTools' -and $_.Color -eq 'Green'}).Count | Should -Be 1
-            ($script:messages | Where-Object {$_.Text -eq 'The published local module is loaded from /m/NovaModuleTools.psd1.'}).Count | Should -Be 1
-        } finally {
-            Set-Item -Path Function:\Get-NovaPublishWorkflowStatusMessage -Value $originalStatusMessage
-            Set-Item -Path Function:\Get-NovaPublishWorkflowNextStepLine -Value $originalNextStepLine
-        }
-    }
-
-    It 'still writes the result after the CI restore refreshes the module session' {
-        $originalStatusMessage = (Get-Command -Name Get-NovaPublishWorkflowStatusMessage -CommandType Function).ScriptBlock
-        $originalNextStepLine = (Get-Command -Name Get-NovaPublishWorkflowNextStepLine -CommandType Function).ScriptBlock
-        Mock Invoke-NovaBuildValidation {$script:validationCalls += 1}
-        $ctx = [pscustomobject]@{
-            PublishParams = @{}
-            PublishInvocation = [pscustomobject]@{
-                Action = {param() $script:publishCalls += 1}
-                IsLocal = $false
-                Target = 'PSGallery'
-            }
-            LocalPublishActivation = $null
-            ProjectInfo = [pscustomobject]@{ProjectName = 'NovaModuleTools'}
-            WorkflowParams = @{}
-            SkipTestsRequested = $false
             ContinuousIntegrationRequested = $true
         }
 
-        Mock Import-NovaBuiltModuleForCi {
-            $script:ciImportCalls += 1
-            Remove-Item Function:\Get-NovaPublishWorkflowStatusMessage -ErrorAction SilentlyContinue
-            Remove-Item Function:\Get-NovaPublishWorkflowNextStepLine -ErrorAction SilentlyContinue
-        }
-
         try {
             { Invoke-NovaPublishWorkflow -WorkflowContext $ctx -ShouldRun } | Should -Not -Throw
 
-            $script:ciImportCalls | Should -Be 1
+            $script:order | Should -Be @('import', 'restore')
+            $script:importedProject | Should -Be 'NovaModuleTools'
+            $script:importedManifest | Should -Be '/m/NovaModuleTools.psd1'
+            Should -Invoke Write-Progress -Times 1 -ParameterFilter { $Completed -and $Activity -eq 'Running Nova publish workflow' }
             ($script:messages | Where-Object {$_.Text -eq 'Published Nova module: NovaModuleTools' -and $_.Color -eq 'Green'}).Count | Should -Be 1
+            ($script:messages | Where-Object {$_.Text -eq 'The published local module is loaded from /m/NovaModuleTools.psd1.'}).Count | Should -Be 1
+            ($script:messages | Where-Object { $_.Text -eq 'The freshly built dist module is loaded again for later commands in this session.' }).Count | Should -Be 1
         } finally {
-            Set-Item -Path Function:\Get-NovaPublishWorkflowStatusMessage -Value $originalStatusMessage
-            Set-Item -Path Function:\Get-NovaPublishWorkflowNextStepLine -Value $originalNextStepLine
+            Set-Item -Path Function:\Get-NovaPublishWorkflowProgressActivity -Value $originalActivity
+            Set-Item -Path Function:\Test-NovaPublishWorkflowContinuousIntegrationRequested -Value $originalCiCheck
         }
     }
 }

@@ -2,6 +2,7 @@ BeforeAll {
     $projectRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
     . (Join-Path $projectRoot 'src/private/release/InvokeNovaReleaseWorkflow.ps1')
     . (Join-Path $projectRoot 'src/private/release/WriteNovaReleaseWorkflowResolvedResult.ps1')
+    . (Join-Path $projectRoot 'src/private/release/InvokeNovaReleaseVersionUpdate.ps1')
     . (Join-Path $projectRoot 'src/private/release/GetNovaReleaseWorkflowResolvedResult.ps1')
     . (Join-Path $PSScriptRoot 'InvokeNovaReleaseWorkflow.TestSupport.ps1')
 }
@@ -11,6 +12,14 @@ Describe 'Get-NovaReleaseNestedWorkflowParameterMap' {
         $m = Get-NovaReleaseNestedWorkflowParameterMap -WorkflowParams @{Path='/p'} -ContinuousIntegrationRequested
         $m.Path | Should -Be '/p'
         $m.ContinuousIntegration | Should -BeTrue
+    }
+    It 'keeps ContinuousIntegration out of the nested build parameters' {
+        $context = [pscustomobject]@{ WorkflowParams = @{ Path = '/p' } }
+
+        $set = Get-NovaReleaseWorkflowParameterSet -WorkflowContext $context -ContinuousIntegrationRequested
+
+        $set.CiParams.ContinuousIntegration | Should -BeTrue
+        $set.BuildParams.ContainsKey('ContinuousIntegration') | Should -BeFalse
     }
     It 'omits ContinuousIntegration when not requested' {
         $m = Get-NovaReleaseNestedWorkflowParameterMap -WorkflowParams @{X=1}
@@ -169,10 +178,12 @@ Describe 'Invoke-NovaReleaseWorkflow' {
             OverrideWarningRequested = $false
         }
 
-        Mock Import-NovaBuiltModuleForCi {
-            $script:restoreCalls += 1
-            Remove-Item Function:\Get-NovaReleaseWorkflowStatusMessage -ErrorAction SilentlyContinue
-            Remove-Item Function:\Get-NovaReleaseWorkflowNextStepLine -ErrorAction SilentlyContinue
+        Mock Get-NovaBuiltModuleCiRestoreAction {
+            return {
+                $script:restoreCalls += 1
+                Remove-Item Function:\Get-NovaReleaseWorkflowStatusMessage -ErrorAction SilentlyContinue
+                Remove-Item Function:\Get-NovaReleaseWorkflowNextStepLine -ErrorAction SilentlyContinue
+            }
         }
 
         try {
