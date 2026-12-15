@@ -62,6 +62,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Updating code-health rules in `.codescene/code-health-rules.json` no longer fails with a JSON parse error due to a
   trailing comma in the last object of the `rules` array.
+- `Publish-NovaModule -ContinuousIntegration` no longer fails with `Get-NovaPublishWorkflowProgressActivity is not
+  recognized` after the built module is re-imported at the end of a CI publish; the progress activity name is now
+  resolved before the module session is refreshed.
 
 ### Security
 

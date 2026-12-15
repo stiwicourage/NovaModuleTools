@@ -143,12 +143,13 @@ function Invoke-NovaPublishWorkflowSequence {
         [Parameter(Mandatory)][pscustomobject]$State
     )
 
+    $progressActivity = Get-NovaPublishWorkflowProgressActivity
     try {
         Invoke-NovaPublishWorkflowValidationStep -WorkflowContext $WorkflowContext
         Invoke-NovaPublishWorkflowPublishStep -WorkflowContext $WorkflowContext
         Invoke-NovaPublishWorkflowFollowUpPhase -WorkflowContext $WorkflowContext -State $State
     } finally {
-        Write-Progress -Activity (Get-NovaPublishWorkflowProgressActivity) -Completed
+        Write-Progress -Activity $progressActivity -Completed
     }
 }
 

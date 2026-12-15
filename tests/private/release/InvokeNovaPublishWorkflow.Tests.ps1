@@ -224,6 +224,41 @@ Describe 'Invoke-NovaPublishWorkflow' -Tag 'LocalPublication' {
         }
     }
 
+    It 'completes progress after the CI restore made the progress activity helper unavailable' {
+        $originalActivity = (Get-Command -Name Get-NovaPublishWorkflowProgressActivity -CommandType Function).ScriptBlock
+        Mock Invoke-NovaBuildValidation { $script:validationCalls += 1 }
+        Mock Import-NovaBuiltModuleForCi { $script:ciImportCalls += 1 }
+        Set-Item -Path Function:\Get-NovaPublishWorkflowProgressActivity -Value {
+            if ($script:ciImportCalls -gt 0)
+            {
+                throw 'Get-NovaPublishWorkflowProgressActivity is not available after the module session refresh'
+            }
+            return 'Running Nova publish workflow'
+        }
+        $ctx = [pscustomobject]@{
+            PublishParams = @{ }
+            PublishInvocation = [pscustomobject]@{ Action = { param() $script:publishCalls += 1 }; IsLocal = $false; Target = 'PSGallery' }
+            LocalPublishActivation = $null
+            ProjectInfo = [pscustomobject]@{ ProjectName = 'NovaModuleTools' }
+            WorkflowParams = @{ }
+            SkipTestsRequested = $false
+            ContinuousIntegrationRequested = $true
+        }
+        $state = [pscustomobject]@{ ShouldRun = $true; ResolvedResult = $null; ImportedLocalModule = $false; RestoredBuiltModule = $false }
+
+        try
+        {
+            { Invoke-NovaPublishWorkflowSequence -WorkflowContext $ctx -State $state } | Should -Not -Throw
+
+            $script:ciImportCalls | Should -Be 1
+            Should -Invoke Write-Progress -Times 1 -ParameterFilter { $Completed -and $Activity -eq 'Running Nova publish workflow' }
+        }
+        finally
+        {
+            Set-Item -Path Function:\Get-NovaPublishWorkflowProgressActivity -Value $originalActivity
+        }
+    }
+
     It 'still writes the result after the CI restore refreshes the module session' {
         $originalStatusMessage = (Get-Command -Name Get-NovaPublishWorkflowStatusMessage -CommandType Function).ScriptBlock
         $originalNextStepLine = (Get-Command -Name Get-NovaPublishWorkflowNextStepLine -CommandType Function).ScriptBlock
