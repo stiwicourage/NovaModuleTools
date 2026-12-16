@@ -60,6 +60,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The import-time "cannot check for updates because PSModuleUpdate is not installed" warning is no longer shown when
+  the `CI` environment variable indicates a CI run (set and not `false` or `0`). `PSModuleUpdate` stays optional, and
+  behavior outside CI is unchanged.
 - Updating code-health rules in `.codescene/code-health-rules.json` no longer fails with a JSON parse error due to a
   trailing comma in the last object of the `rules` array.
 - `Publish-NovaModule -ContinuousIntegration` and `Invoke-NovaRelease -ContinuousIntegration` no longer fail with

@@ -14,6 +14,9 @@ This file summarizes the release notes for NovaModuleTools. **UNRELEASED** chang
 
 ### Fixed
 
+- The "PSModuleUpdate is not installed" update-check warning is no longer printed in CI runs (`CI` is set to a
+  non-empty value other than `false` or `0`); behavior outside CI is unchanged.
+
 ### Security
 
 ## [3.6.0] - 2026-12-09

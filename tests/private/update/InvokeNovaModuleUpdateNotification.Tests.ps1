@@ -85,12 +85,27 @@ Describe 'Invoke-NovaModuleUpdateNotification without PSModuleUpdate' {
         Mock Read-NovaUpdateNotificationPreference { [pscustomobject]@{ PrereleaseNotificationsEnabled = $false } }
         Mock Get-NovaInstalledModuleVersionInfo { [pscustomobject]@{ Version = '1.0.0'; SemanticVersion = [semver]'1.0.0' } }
         Mock Invoke-NovaModuleUpdateLookup { [pscustomobject]@{ PmuUnavailable = $true } }
+        Mock Test-NovaContinuousIntegrationEnvironment { $false }
         Mock Write-NovaUpdateLookupUnavailableWarning { }
         Mock Write-NovaAvailableModuleUpdateWarning { throw 'no version warning expected' }
 
         Invoke-NovaModuleUpdateNotification
 
         Assert-MockCalled Write-NovaUpdateLookupUnavailableWarning -Times 1 -Exactly
+        Assert-MockCalled Write-NovaAvailableModuleUpdateWarning -Times 0 -Exactly
+    }
+
+    It 'stays silent when the lookup reports that PSModuleUpdate is missing in CI' {
+        Mock Read-NovaUpdateNotificationPreference { [pscustomobject]@{ PrereleaseNotificationsEnabled = $false } }
+        Mock Get-NovaInstalledModuleVersionInfo { [pscustomobject]@{ Version = '1.0.0'; SemanticVersion = [semver]'1.0.0' } }
+        Mock Invoke-NovaModuleUpdateLookup { [pscustomobject]@{ PmuUnavailable = $true } }
+        Mock Test-NovaContinuousIntegrationEnvironment { $true }
+        Mock Write-NovaUpdateLookupUnavailableWarning { throw 'no unavailable warning expected in CI' }
+        Mock Write-NovaAvailableModuleUpdateWarning { throw 'no version warning expected' }
+
+        { Invoke-NovaModuleUpdateNotification } | Should -Not -Throw
+
+        Assert-MockCalled Write-NovaUpdateLookupUnavailableWarning -Times 0 -Exactly
         Assert-MockCalled Write-NovaAvailableModuleUpdateWarning -Times 0 -Exactly
     }
 }
