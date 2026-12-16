@@ -20,6 +20,17 @@ function Write-NovaModuleUpdateLookupWarning {
     }
 }
 
+function Write-NovaModuleUpdateLookupUnavailableWarningOutsideCi
+{
+    [CmdletBinding()]
+    param()
+
+    if (-not (Test-NovaContinuousIntegrationEnvironment))
+    {
+        Write-NovaUpdateLookupUnavailableWarning
+    }
+}
+
 function Invoke-NovaModuleUpdateNotification {
     [CmdletBinding()]
     param([int]$TimeoutMilliseconds = 6000)
@@ -32,7 +43,7 @@ function Invoke-NovaModuleUpdateNotification {
     }
 
     if (Test-NovaModuleUpdateLookupUnavailable -LookupResult $lookupResult) {
-        Write-NovaUpdateLookupUnavailableWarning
+        Write-NovaModuleUpdateLookupUnavailableWarningOutsideCi
         return
     }
 
