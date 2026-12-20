@@ -1,0 +1,34 @@
+name: Issue Lifecycle
+
+# Keeps native issue status aligned with branches, commits and pull requests.
+# The lifecycle logic lives in stiwicourage/powershell-ci; this file is only a caller.
+# pull_request_target runs from the base branch and never checks out fork code.
+# Pilot only: the branch reference below is temporary and is replaced by an exact released version.
+
+on:
+  push:
+  create:
+  delete:
+  pull_request_target:
+    types:
+      - opened
+      - ready_for_review
+      - converted_to_draft
+      - reopened
+      - closed
+      - synchronize
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+
+concurrency:
+  group: issue-lifecycle-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  lifecycle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: stiwicourage/powershell-ci/actions/issue-lifecycle@feature/issue-lifecycle

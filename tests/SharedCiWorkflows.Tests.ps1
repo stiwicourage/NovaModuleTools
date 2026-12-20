@@ -9,10 +9,17 @@ BeforeAll {
         return Get-Content -LiteralPath (Join-Path $script:workflowRoot $Name) -Raw
     }
 
-    function Get-SharedCiReferenceVersion {
+    function Get-SharedCiReference {
         $workflowText = Get-ChildItem -LiteralPath $script:workflowRoot -Filter '*.yml' | Get-Content -Raw
-        $references = [regex]::Matches(($workflowText -join "`n"), 'uses: stiwicourage/powershell-ci/\S+@(\S+)')
-        return @($references | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+        return @([regex]::Matches(($workflowText -join "`n"), 'uses: stiwicourage/powershell-ci/(\S+)@(\S+)'))
+    }
+
+    # The issue lifecycle pilot temporarily follows a mutable branch; every other reference is a released tag.
+    $script:pilotActionPath = 'actions/issue-lifecycle'
+
+    function Get-SharedCiReferenceVersion {
+        $references = Get-SharedCiReference | Where-Object { $_.Groups[1].Value -ne $script:pilotActionPath }
+        return @($references | ForEach-Object { $_.Groups[2].Value } | Sort-Object -Unique)
     }
 
     # Dependabot bumps every powershell-ci reference together, so the tests follow the pinned tag.
@@ -30,6 +37,13 @@ Describe 'Shared powershell-ci workflows' {
     It 'pins every powershell-ci reference to the same released tag' {
         $script:sharedVersions.Count | Should -Be 1
         $script:sharedVersion | Should -Match '^\d+\.\d+\.\d+$'
+    }
+
+    It 'allows only the issue lifecycle pilot action to use a non-released reference' {
+        $pilot = Get-SharedCiReference | Where-Object { $_.Groups[1].Value -eq $script:pilotActionPath }
+
+        $pilot.Count | Should -Be 1
+        $pilot[0].Groups[2].Value | Should -Match '^(feature/issue-lifecycle|\d+\.\d+\.\d+)$'
     }
 
     It 'runs tests through the shared tests workflow with Nova settings' {

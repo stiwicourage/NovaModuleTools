@@ -6,6 +6,8 @@ This file summarizes the release notes for NovaModuleTools. **UNRELEASED** chang
 
 ### Added
 
+- Added automatic issue status updates (`In progress`, `In review`, `Done`) driven by branches, commits and pull requests.
+
 ### Changed
 
 ### Deprecated
