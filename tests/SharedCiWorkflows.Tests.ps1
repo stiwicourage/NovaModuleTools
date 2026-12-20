@@ -14,8 +14,11 @@ BeforeAll {
         return @([regex]::Matches(($workflowText -join "`n"), 'uses: stiwicourage/powershell-ci/(\S+)@(\S+)'))
     }
 
-    # The issue lifecycle pilot temporarily follows a mutable branch; every other reference is a released tag.
+    # TEMPORARY: the issue lifecycle pilot follows the mutable branch below until powershell-ci publishes the fixed
+    # action. Follow-up: pin it to a commit SHA or released tag, then delete the pilot exemption and its test.
+    # Every other reference must be a released tag.
     $script:pilotActionPath = 'actions/issue-lifecycle'
+    $script:pilotActionRef = 'feature/issue-lifecycle'
 
     function Get-SharedCiReferenceVersion {
         $references = Get-SharedCiReference | Where-Object { $_.Groups[1].Value -ne $script:pilotActionPath }
@@ -43,7 +46,19 @@ Describe 'Shared powershell-ci workflows' {
         $pilot = Get-SharedCiReference | Where-Object { $_.Groups[1].Value -eq $script:pilotActionPath }
 
         $pilot.Count | Should -Be 1
-        $pilot[0].Groups[2].Value | Should -Match '^(feature/issue-lifecycle|\d+\.\d+\.\d+)$'
+        $pilot[0].Groups[2].Value | Should -BeExactly $script:pilotActionRef -Because 'the pilot branch is the only allowed non-released reference'
+    }
+
+    It 'keeps the issue lifecycle caller least-privilege, checkout-free, branch-filtered and per-subject serialized' {
+        $text = Get-WorkflowText -Name 'Issue-Lifecycle.yml'
+        $permissions = [regex]::Match($text, '(?m)^permissions:\r?\n((?:[ \t]+\S[^\r\n]*\r?\n)+)').Groups[1].Value
+        $permissionLines = @($permissions -split '\r?\n' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+
+        $permissionLines | Sort-Object | Should -Be @('contents: read', 'issues: write', 'pull-requests: read')
+        $text | Should -Not -Match 'actions/checkout'
+        $text | Should -Match '(?ms)^  push:\r?\n    branches-ignore:\r?\n      - main\r?\n      - develop'
+        $text | Should -Match ([regex]::Escape('group: issue-lifecycle-${{ github.repository }}-${{ github.event.pull_request.number || github.event.ref || github.ref }}'))
+        $text | Should -Match 'cancel-in-progress: false'
     }
 
     It 'runs tests through the shared tests workflow with Nova settings' {
