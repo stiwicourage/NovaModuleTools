@@ -14,8 +14,8 @@ BeforeAll {
         return @([regex]::Matches(($workflowText -join "`n"), 'uses: stiwicourage/powershell-ci/(\S+)@(\S+)'))
     }
 
-    # TEMPORARY: the issue lifecycle pilot follows the mutable branch below until powershell-ci publishes the fixed
-    # action. Follow-up: pin it to a commit SHA or released tag, then delete the pilot exemption and its test.
+    # The issue lifecycle action intentionally follows the develop branch of powershell-ci: it only manages issue
+    # status on GitHub and never touches project code, so fixes must apply without a release.
     # Every other reference must be a released tag.
     $script:pilotActionPath = 'actions/issue-lifecycle'
     $script:pilotActionRef = 'develop'
@@ -42,11 +42,11 @@ Describe 'Shared powershell-ci workflows' {
         $script:sharedVersion | Should -Match '^\d+\.\d+\.\d+$'
     }
 
-    It 'allows only the issue lifecycle pilot action to use a non-released reference' {
+    It 'allows only the issue lifecycle action to follow the develop branch instead of a released tag' {
         $pilot = Get-SharedCiReference | Where-Object { $_.Groups[1].Value -eq $script:pilotActionPath }
 
         $pilot.Count | Should -Be 1
-        $pilot[0].Groups[2].Value | Should -BeExactly $script:pilotActionRef -Because 'the pilot branch is the only allowed non-released reference'
+        $pilot[0].Groups[2].Value | Should -BeExactly $script:pilotActionRef -Because 'the develop branch is the only allowed non-released reference'
     }
 
     It 'keeps the issue lifecycle caller least-privilege, checkout-free, branch-filtered and per-subject serialized' {

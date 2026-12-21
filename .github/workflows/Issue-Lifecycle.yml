@@ -3,8 +3,8 @@ name: Issue Lifecycle
 # Keeps native issue status aligned with branches, commits and pull requests.
 # The lifecycle logic lives in stiwicourage/powershell-ci; this file is only a caller.
 # pull_request_target runs from the base branch and never checks out fork code.
-# Pilot only: the branch reference below is temporary and is replaced by a commit SHA or released version
-# once powershell-ci publishes it.
+# The action intentionally follows the develop branch of powershell-ci instead of a pinned version: it only manages
+# issue status on GitHub and never touches project code or artifacts, so fixes there apply immediately.
 # main and develop pushes are ignored: their merge is handled by the pull_request_target 'closed' run.
 
 on:
