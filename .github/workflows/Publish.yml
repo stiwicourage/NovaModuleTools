@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   publish:
-    uses: stiwicourage/powershell-ci/.github/workflows/publish.yml@0.9.0
+    uses: stiwicourage/powershell-ci/.github/workflows/publish.yml@0.10.0
     with:
       test-command: Test-NovaBuild
     secrets: inherit
