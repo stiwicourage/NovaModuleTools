@@ -609,8 +609,9 @@ The workflow implementation lives in the shared [`stiwicourage/powershell-ci`](h
 - `.github/workflows/Run-Platform-Matrix.yml` - build, unit tests, and build validation on Windows, Linux, and macOS through the shared `powershell-ci` test actions, so platform-specific tests run on their own platform
 - `.github/workflows/Security.yml` - CodeQL, PSScriptAnalyzer SARIF, and dependency review
 - `.github/workflows/Publish.yml` - release and prerelease publishing
+- `.github/workflows/Issue-Lifecycle.yml` - keeps the native issue status (`In progress`, `In review`, `Done`) aligned with branches (`<type>/<issue-number>-<description>`), Conventional Commit scopes such as `feat(#123):`, and pull requests; it needs only `contents: read`, `issues: write` and `pull-requests: read`
 
-Change shared CI behavior in `powershell-ci`, release it, and then update the pinned version here. If the CodeScene analysis trigger fails after a successful upload, review the CodeScene response body: repository OAuth problems for the project owner must be fixed in CodeScene itself and are not solved by rotating `CS_ACCESS_TOKEN` alone.
+Change shared CI behavior in `powershell-ci`, release it, and then update the pinned version here. The `Issue-Lifecycle.yml` caller is the exception: it intentionally follows the `develop` branch of `powershell-ci`, because it only manages issue status on GitHub and never touches project code, so fixes apply without a release. If the CodeScene analysis trigger fails after a successful upload, review the CodeScene response body: repository OAuth problems for the project owner must be fixed in CodeScene itself and are not solved by rotating `CS_ACCESS_TOKEN` alone.
 
 ### Build and test automation
 

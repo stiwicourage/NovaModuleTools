@@ -6,6 +6,8 @@ This file summarizes the release notes for NovaModuleTools. **UNRELEASED** chang
 
 ### Added
 
+No public API or workflow changes in this release. Internal maintenance only.
+
 ### Changed
 
 ### Deprecated

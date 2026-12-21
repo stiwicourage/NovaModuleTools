@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Added the `Issue-Lifecycle.yml` caller workflow that uses the shared `powershell-ci` issue lifecycle action to keep native issue statuses aligned with branches, commits and pull requests.
+
 ### Changed
 
 - The internal release, publish and version-update workflows are split into small single-purpose helpers, with

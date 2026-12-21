@@ -9,10 +9,20 @@ BeforeAll {
         return Get-Content -LiteralPath (Join-Path $script:workflowRoot $Name) -Raw
     }
 
-    function Get-SharedCiReferenceVersion {
+    function Get-SharedCiReference {
         $workflowText = Get-ChildItem -LiteralPath $script:workflowRoot -Filter '*.yml' | Get-Content -Raw
-        $references = [regex]::Matches(($workflowText -join "`n"), 'uses: stiwicourage/powershell-ci/\S+@(\S+)')
-        return @($references | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+        return @([regex]::Matches(($workflowText -join "`n"), 'uses: stiwicourage/powershell-ci/(\S+)@(\S+)'))
+    }
+
+    # The issue lifecycle action intentionally follows the develop branch of powershell-ci: it only manages issue
+    # status on GitHub and never touches project code, so fixes must apply without a release.
+    # Every other reference must be a released tag.
+    $script:pilotActionPath = 'actions/issue-lifecycle'
+    $script:pilotActionRef = 'develop'
+
+    function Get-SharedCiReferenceVersion {
+        $references = Get-SharedCiReference | Where-Object { $_.Groups[1].Value -ne $script:pilotActionPath }
+        return @($references | ForEach-Object { $_.Groups[2].Value } | Sort-Object -Unique)
     }
 
     # Dependabot bumps every powershell-ci reference together, so the tests follow the pinned tag.
@@ -30,6 +40,25 @@ Describe 'Shared powershell-ci workflows' {
     It 'pins every powershell-ci reference to the same released tag' {
         $script:sharedVersions.Count | Should -Be 1
         $script:sharedVersion | Should -Match '^\d+\.\d+\.\d+$'
+    }
+
+    It 'allows only the issue lifecycle action to follow the develop branch instead of a released tag' {
+        $pilot = Get-SharedCiReference | Where-Object { $_.Groups[1].Value -eq $script:pilotActionPath }
+
+        $pilot.Count | Should -Be 1
+        $pilot[0].Groups[2].Value | Should -BeExactly $script:pilotActionRef -Because 'the develop branch is the only allowed non-released reference'
+    }
+
+    It 'keeps the issue lifecycle caller least-privilege, checkout-free, branch-filtered and per-subject serialized' {
+        $text = Get-WorkflowText -Name 'Issue-Lifecycle.yml'
+        $permissions = [regex]::Match($text, '(?m)^permissions:\r?\n((?:[ \t]+\S[^\r\n]*\r?\n)+)').Groups[1].Value
+        $permissionLines = @($permissions -split '\r?\n' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+
+        $permissionLines | Sort-Object | Should -Be @('contents: read', 'issues: write', 'pull-requests: read')
+        $text | Should -Not -Match 'actions/checkout'
+        $text | Should -Match '(?ms)^  push:\r?\n    branches-ignore:\r?\n      - main\r?\n      - develop'
+        $text | Should -Match ([regex]::Escape('group: issue-lifecycle-${{ github.repository }}-${{ github.event.pull_request.number || github.event.ref || github.ref }}'))
+        $text | Should -Match 'cancel-in-progress: false'
     }
 
     It 'runs tests through the shared tests workflow with Nova settings' {
