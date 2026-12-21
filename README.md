@@ -611,7 +611,7 @@ The workflow implementation lives in the shared [`stiwicourage/powershell-ci`](h
 - `.github/workflows/Publish.yml` - release and prerelease publishing
 - `.github/workflows/Issue-Lifecycle.yml` - keeps the native issue status (`In progress`, `In review`, `Done`) aligned with branches (`<type>/<issue-number>-<description>`), Conventional Commit scopes such as `feat(#123):`, and pull requests; it needs only `contents: read`, `issues: write` and `pull-requests: read`
 
-Change shared CI behavior in `powershell-ci`, release it, and then update the pinned version here. The `Issue-Lifecycle.yml` caller is the exception: it temporarily follows the `feature/issue-lifecycle` branch of `powershell-ci` and will be pinned to a commit SHA or release once that action is published. If the CodeScene analysis trigger fails after a successful upload, review the CodeScene response body: repository OAuth problems for the project owner must be fixed in CodeScene itself and are not solved by rotating `CS_ACCESS_TOKEN` alone.
+Change shared CI behavior in `powershell-ci`, release it, and then update the pinned version here. The `Issue-Lifecycle.yml` caller is the exception: it temporarily follows the `develop` branch of `powershell-ci` and will be pinned to a commit SHA or release once that action is published. If the CodeScene analysis trigger fails after a successful upload, review the CodeScene response body: repository OAuth problems for the project owner must be fixed in CodeScene itself and are not solved by rotating `CS_ACCESS_TOKEN` alone.
 
 ### Build and test automation
 

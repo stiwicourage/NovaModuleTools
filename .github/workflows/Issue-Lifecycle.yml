@@ -36,4 +36,4 @@ jobs:
   lifecycle:
     runs-on: ubuntu-latest
     steps:
-      - uses: stiwicourage/powershell-ci/actions/issue-lifecycle@feature/issue-lifecycle
+      - uses: stiwicourage/powershell-ci/actions/issue-lifecycle@develop

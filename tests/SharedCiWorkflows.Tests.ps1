@@ -18,7 +18,7 @@ BeforeAll {
     # action. Follow-up: pin it to a commit SHA or released tag, then delete the pilot exemption and its test.
     # Every other reference must be a released tag.
     $script:pilotActionPath = 'actions/issue-lifecycle'
-    $script:pilotActionRef = 'feature/issue-lifecycle'
+    $script:pilotActionRef = 'develop'
 
     function Get-SharedCiReferenceVersion {
         $references = Get-SharedCiReference | Where-Object { $_.Groups[1].Value -ne $script:pilotActionPath }
