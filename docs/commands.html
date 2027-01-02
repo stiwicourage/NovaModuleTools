@@ -338,7 +338,9 @@ PS&gt; Invoke-NovaBuild -ContinuousIntegration</code></pre>
                     <article class="command-card">
                         <h3>Run the test workflow</h3>
                         <div class="surface-note" data-command-visibility="command-line" hidden>
-                            <p><strong>Launcher route:</strong> <code>nova test</code></p>
+                            <p><strong>Launcher routes:</strong> <code>nova test</code> runs
+                                <code>Invoke-NovaTest</code> (unit tests);
+                                <code>nova test --build</code> runs <code>Test-NovaBuild</code> (build validation)</p>
                         </div>
                         <div class="surface-note" data-command-visibility="powershell">
                             <p><strong>Cmdlets:</strong> <code>Invoke-NovaTest</code> for unit tests, <code>Test-NovaBuild</code> for build validation</p>
@@ -351,9 +353,13 @@ PS&gt; Invoke-NovaBuild -ContinuousIntegration</code></pre>
                             writes <code>artifacts/coverage.xml</code> and fails when measured coverage stays below the
                             configured <code>CoveragePercentTarget</code>.</p>
                         <ul class="plain-list">
-                            <li><strong>Use when:</strong> you want unit tests from PowerShell or the default Nova test flow from the CLI</li>
+                            <li><strong>Use when:</strong> you want unit tests (<code>Invoke-NovaTest</code> / <code>nova
+                                test</code>) or build-validation integration tests (<code>Test-NovaBuild</code> / <code>nova
+                                test --build</code>)
+                            </li>
                             <li data-command-visibility="command-line" hidden><strong>Best launcher option:</strong>
-                                <code>--build</code> rebuilds before testing
+                                <code>--build</code> runs the build-validation integration tests
+                                (<code>Test-NovaBuild</code>) instead of the unit tests
                             </li>
                             <li data-command-visibility="powershell"><strong>Cmdlet extras:</strong>
                                 <code>Invoke-NovaTest</code> supports <code>-TagFilter</code>,

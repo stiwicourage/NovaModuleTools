@@ -33,7 +33,8 @@ PS> Test-NovaBuild [[-TagFilter] <string[]>] [[-ExcludeTagFilter] <string[]>]
 
 Nova resolves a supported installed `Pester` version from `5.7.1` through `5.10.0` for the managed test workflow and stops with a clear dependency error when only unsupported `Pester 6.x` versions are available.
 
-This build-validation flow writes NUnit XML to `artifacts/TestResults.xml`.
+This build-validation flow writes NUnit XML to `artifacts/TestResults.xml`. The CLI equivalent is `nova test --build`
+(or `nova test -b`); plain `nova test` runs `Invoke-NovaTest` instead.
 
 Unlike `Invoke-NovaTest`, this command does not enforce source-coverage targets. Use `Invoke-NovaTest` for the unit-test and code-coverage workflow, and use `Test-NovaBuild` when you need build-validation integration coverage that reflects the built module path.
 

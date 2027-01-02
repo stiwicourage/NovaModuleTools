@@ -39,3 +39,29 @@ Describe 'Get-NovaCliCommandHelpDefinition' {
         }
     }
 }
+
+Describe 'nova test help definition' {
+    BeforeAll {
+        $script:testHelp = Import-PowerShellDataFile -LiteralPath (Join-Path $projectRoot 'src/resources/cli/help/test.psd1')
+        $script:buildOption = $script:testHelp.Options | Where-Object { $_.Long -eq '--build' }
+        $script:buildExample = $script:testHelp.Examples | Where-Object { $_.Command -eq 'nova test --build' }
+    }
+
+    It 'describes --build as the build-validation integration tests run by Test-NovaBuild' {
+        $script:buildOption.Description | Should -Match 'build-validation integration tests'
+        $script:buildOption.Description | Should -Match 'Test-NovaBuild'
+        $script:buildOption.Description | Should -Not -Match '^Build the project before'
+    }
+
+    It 'documents the --build example as build validation' {
+        $script:buildExample.Description | Should -Match 'build-validation'
+    }
+
+    It 'explains the nova test to Invoke-NovaTest mapping in the description' {
+        ($script:testHelp.Description -join ' ') | Should -Match 'Invoke-NovaTest'
+    }
+
+    It 'does not claim that --build rebuilds the project before the test workflow' {
+        ($script:testHelp.Description -join ' ') | Should -Not -Match 'rebuild the project before'
+    }
+}

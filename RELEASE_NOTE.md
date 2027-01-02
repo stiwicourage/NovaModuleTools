@@ -6,8 +6,6 @@ This file summarizes the release notes for NovaModuleTools. **UNRELEASED** chang
 
 ### Added
 
-No public API or workflow changes in this release. Internal maintenance only.
-
 ### Changed
 
 ### Deprecated
@@ -18,6 +16,10 @@ No public API or workflow changes in this release. Internal maintenance only.
 
 - The "PSModuleUpdate is not installed" update-check warning is no longer printed in CI runs (`CI` is set to a
   non-empty value other than `false` or `0`); behavior outside CI is unchanged.
+- `% nova test --help` now correctly says that `--build` runs the build-validation integration tests instead of
+  rebuilding
+  the project. `% nova test` maps to `Invoke-NovaTest` and `% nova test --build` maps to `Test-NovaBuild`; behavior is
+  unchanged.
 
 ### Security
 
