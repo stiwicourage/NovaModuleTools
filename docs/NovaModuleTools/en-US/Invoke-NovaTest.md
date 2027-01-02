@@ -40,7 +40,9 @@ When `Pester.CodeCoverage.Enabled` is `true`, Nova also writes JaCoCo coverage t
 
 Nova resolves test discovery, coverage inputs, and generated test artifacts from the selected project root for the current invocation, so `Set-Location` between sibling projects does not require a new PowerShell process.
 
-Use `Test-NovaBuild` when you need the separate build-validation integration flow that runs against the built module output.
+Use `Test-NovaBuild` when you need the separate build-validation integration flow that runs against the built module
+output. The CLI equivalent of this command is `nova test`; the CLI equivalent of `Test-NovaBuild` is
+`nova test --build`.
 
 Use `-PesterConfigurationOverride` only when you need runtime-only unit-test data injection through file-backed `New-PesterContainer -Path` objects. In v1, Nova accepts only `Run.Container` and still keeps test discovery, output files, coverage, and required execution flags under Nova control.
 
@@ -303,7 +305,9 @@ Returns the Pester result object from the managed unit-test run.
 
 ## NOTES
 
-`Invoke-NovaTest` is the PowerShell unit-test entry point for NovaModuleTools. The `nova test` CLI route maps to this command unless `--build` or `-b` is supplied.
+`Invoke-NovaTest` is the PowerShell unit-test entry point for NovaModuleTools. The `nova test` CLI route maps to this
+command. When `--build` or `-b` is supplied, the CLI runs `Test-NovaBuild` instead; it does not rebuild the project
+before running unit tests.
 
 ## RELATED LINKS
 

@@ -4,8 +4,8 @@
     Usage = 'nova test [<options>]'
     Description = @(
         'Run Pester tests for the current project.',
-        'Use --build when you want Nova to rebuild the project before the test workflow starts.',
-        'Use this command when you want Nova to run the configured project test workflow and write the normal test artifacts.',
+        'nova test runs the unit-test workflow (PowerShell equivalent: Invoke-NovaTest) and writes artifacts/UnitTestResults.xml.',
+        'nova test --build runs the build-validation integration tests against the built module (PowerShell equivalent: Test-NovaBuild) and writes artifacts/TestResults.xml.',
         'For more information, documentation, and examples, visit:',
         'https://www.novamoduletools.com/core-workflows.html#test'
     )
@@ -14,7 +14,7 @@
             Short = '-b'
             Long = '--build'
             Placeholder = ''
-            Description = 'Build the project before running the test workflow.'
+            Description = 'Run the build-validation integration tests (Test-NovaBuild) instead of the unit tests.'
         },
         @{
             Short = '-v'
@@ -38,11 +38,11 @@
     Examples = @(
         @{
             Command = 'nova test'
-            Description = 'Run the project test workflow.'
+            Description = 'Run the project unit tests (Invoke-NovaTest).'
         },
         @{
             Command = 'nova test --build'
-            Description = 'Build the project first, then run the project test workflow.'
+            Description = 'Run the build-validation integration tests (Test-NovaBuild).'
         },
         @{
             Command = 'nova test -w'

@@ -270,14 +270,21 @@ PS&gt; Test-NovaBuild</code></pre>
                     <div class="surface-example__surface" data-command-surface="command-line" hidden>
                         <pre><code>% cd ~/Work/&lt;YourProjectName&gt;
 % nova build
-% nova test</code></pre>
+% nova test
+% nova test --build</code></pre>
                     </div>
                 </div>
                 <p><strong>Expected result:</strong></p>
                 <ul class="plain-list">
                     <li>the built module is written to <code>dist/&lt;ProjectName&gt;/</code></li>
                     <li>unit-test and build-validation workflows both complete successfully</li>
-                    <li>the test run writes results to <code>artifacts/TestResults.xml</code></li>
+                    <li data-command-visibility="powershell"><code>Invoke-NovaTest</code> writes unit-test results to
+                        <code>artifacts/UnitTestResults.xml</code>, and <code>Test-NovaBuild</code> writes
+                        build-validation results to <code>artifacts/TestResults.xml</code></li>
+                    <li data-command-visibility="command-line" hidden><code>% nova test</code> (unit tests, the
+                        equivalent of <code>Invoke-NovaTest</code>) writes <code>artifacts/UnitTestResults.xml</code>,
+                        and <code>% nova test --build</code> (build validation, the equivalent of
+                        <code>Test-NovaBuild</code>) writes <code>artifacts/TestResults.xml</code></li>
                 </ul>
                 <p>The scaffold keeps code coverage opt-in. When you later set
                     <code>Pester.CodeCoverage.Enabled</code> to <code>true</code>, the same Nova test flow also writes

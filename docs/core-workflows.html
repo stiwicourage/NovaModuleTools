@@ -275,14 +275,19 @@ PS&gt; Invoke-NovaTest -PesterConfigurationOverride @{ Run = @{ Container = @($c
                     <code>Pester.CodeCoverage.Enabled</code> to <code>true</code>, <code>Invoke-NovaTest</code> also
                     writes JaCoCo coverage to <code>artifacts/coverage.xml</code> and stops if the measured coverage percentage is lower than the
                     configured <code>CoveragePercentTarget</code>.</p>
-                <p>Use <code>-Build</code>, <code>--build</code>, or <code>-b</code> when you want Nova to rebuild the
-                    project before the test workflow starts.</p>
+                <p data-command-visibility="powershell">Use <code>Invoke-NovaTest</code> for unit tests and
+                    <code>Test-NovaBuild</code> for build-validation integration tests.</p>
+                <p data-command-visibility="command-line" hidden><code>% nova test</code> is the CLI equivalent of
+                    <code>Invoke-NovaTest</code> and runs the unit tests. <code>% nova test --build</code> (or
+                    <code>% nova test -b</code>) is the CLI equivalent of <code>Test-NovaBuild</code> and runs the
+                    build-validation integration tests instead; it does not rebuild the project first.</p>
                 <p><strong>Important behavior:</strong> when <code>BuildRecursiveFolders</code> is <code>true</code>,
                     nested test files are discovered. When it is <code>false</code>, Nova stays closer to top-level
                     Pester-style discovery.</p>
                 <div class="surface-note" data-command-visibility="command-line" hidden>
                     <p><strong>Command-line note:</strong> the routed CLI covers the standard test flow, optional
-                        build-before-test, and preview mode. Advanced test overrides such as <code>-TagFilter</code>,
+                        build-validation (<code>--build</code>), and preview mode. Advanced test overrides such as
+                        <code>-TagFilter</code>,
                         <code>-ExcludeTagFilter</code>, <code>-OutputVerbosity</code>, and
                         <code>-OutputRenderMode</code> are PowerShell cmdlet parameters, so switch to the PowerShell
                         view when you need those controls.</p>

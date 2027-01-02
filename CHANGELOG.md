@@ -71,6 +71,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `... is not recognized` for internal helpers after the built module replaces the running module in the session. The
   session is now refreshed as the very last step, after the result messages are prepared, and the nested builds and
   version update of a release no longer replace the module mid-workflow.
+- `nova test --help` no longer claims that `--build` rebuilds the project; it now states that `--build` runs the
+  build-validation integration tests (`Test-NovaBuild`). README, command help and the website (commands, core workflows,
+  getting started) now show `nova test` ↔ `Invoke-NovaTest` and `nova test --build` ↔ `Test-NovaBuild`; behavior is
+  unchanged.
 
 ### Security
 

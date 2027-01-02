@@ -111,6 +111,8 @@ PS> Test-NovaBuild
 % nova test -b
 ```
 
+- CLI and PowerShell equivalents: `nova test` ↔ `Invoke-NovaTest` (unit tests, `artifacts/UnitTestResults.xml`) and
+  `nova test --build` / `nova test -b` ↔ `Test-NovaBuild` (build validation, `artifacts/TestResults.xml`).
 - `Invoke-NovaTest` is the unit-test entrypoint. Keep public command unit ownership in `tests/public/<Command>.Tests.ps1`.
 - `Test-NovaBuild` is the build-validation integration-test entrypoint. Keep per-command public integration ownership in `tests/public/<Command>.Integration.Tests.ps1` when the built command behavior itself needs coverage.
 - For destructive or environment-coupled commands, prefer safe `-WhatIf` integration coverage when that still proves `ShouldProcess` wiring and command behavior.
